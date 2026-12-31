@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { CMNibConfig, GeometryData, Point } from '../../types/document';
+import type { CMNibConfig, GeometryData, NibConfig, Point } from '../../types/document';
 import { arcThrough, geometryFromPoints, type DrawMode } from '../drawing';
 import { curveEvaluator, distance, flattenGeometry } from '../geometry';
-import { buildStrokeShape } from '../nibStroke';
+import { buildStrokeShape, strokeBounds } from '../nibStroke';
 import { mmToSvg, toSvgPoint } from '../units';
 
 const pt = (x: number, y: number): Point => ({ x, y });
@@ -39,15 +39,15 @@ const windingNumber = (p: Point, polygon: Point[]): number =>
   }, 0);
 
 /** 出力パスの塗り範囲を、ペン先を曲線上に密に置いた正解と比較し、食い違う点を返す */
-function mismatches(geometry: GeometryData, nib: CMNibConfig): string[] {
-  const shape = buildStrokeShape({ geometry, nib }, 7);
+function mismatches(geometry: GeometryData, nib: NibConfig): string[] {
+  const shape = buildStrokeShape({ geometry, nib }, 7, { outline: true });
   const polygon = parsePolygon(shape.d);
   const evaluate = curveEvaluator(geometry);
   const centers = Array.from({ length: 3001 }, (_, i) => toSvgPoint(evaluate(i / 3000)));
-  const theta = (nib.angleDeg * Math.PI) / 180;
+  const theta = ((nib.type === 'CM' ? nib.angleDeg : 0) * Math.PI) / 180;
   const [cos, sin] = [Math.cos(theta), Math.sin(theta)];
   const halfW = mmToSvg(nib.widthMm, 7) / 2;
-  const halfT = mmToSvg(nib.thicknessMm, 7) / 2;
+  const halfT = nib.type === 'CM' ? mmToSvg(nib.thicknessMm, 7) / 2 : 0;
   const xs = polygon.map((p) => p.x);
   const ys = polygon.map((p) => p.y);
   const result: string[] = [];
@@ -55,6 +55,10 @@ function mismatches(geometry: GeometryData, nib: CMNibConfig): string[] {
     for (let y = Math.min(...ys) - 3; y < Math.max(...ys) + 3; y += 2.9) {
       let depth = Infinity; // 負ならペン先の内側
       for (const c of centers) {
+        if (nib.type === 'M') {
+          depth = Math.min(depth, Math.hypot(x - c.x, y - c.y) - halfW);
+          continue;
+        }
         const u = Math.abs((x - c.x) * cos + (y - c.y) * sin) - halfW;
         const v = Math.abs((y - c.y) * cos - (x - c.x) * sin) - halfT;
         depth = Math.min(depth, Math.max(u, v));
@@ -76,6 +80,25 @@ describe('CM ニブの曲線掃引', () => {
     it('曲率半径より太いペン先でも白抜け・はみ出しがない', () => {
       expect(mismatches(geometry, { type: 'CM', widthMm: 5, thicknessMm: 1, angleDeg: 30 })).toEqual([]);
     });
+  });
+
+  it.each(Object.entries(CURVES))('M ニブのアウトライン化: %s', (_, geometry) => {
+    expect(mismatches(geometry, { type: 'M', widthMm: 0.55 })).toEqual([]);
+    expect(mismatches(geometry, { type: 'M', widthMm: 3 })).toEqual([]);
+  });
+
+  it('描画範囲は輪郭の外接矩形と一致する', () => {
+    for (const geometry of Object.values(CURVES)) {
+      const nib: CMNibConfig = { type: 'CM', widthMm: 3, thicknessMm: 0.4, angleDeg: 30 };
+      const polygon = parsePolygon(buildStrokeShape({ geometry, nib }, 7).d);
+      const bounds = strokeBounds([{ geometry, nib }], 7)!;
+      const xs = polygon.map((p) => p.x);
+      const ys = polygon.map((p) => p.y);
+      expect(Math.abs(bounds.x - Math.min(...xs))).toBeLessThan(0.2);
+      expect(Math.abs(bounds.x + bounds.width - Math.max(...xs))).toBeLessThan(0.2);
+      expect(Math.abs(bounds.y - Math.min(...ys))).toBeLessThan(0.2);
+      expect(Math.abs(bounds.y + bounds.height - Math.max(...ys))).toBeLessThan(0.2);
+    }
   });
 
   it('輪郭の頂点数を抑える', () => {

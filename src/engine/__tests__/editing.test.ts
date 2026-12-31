@@ -19,7 +19,7 @@ const arc: GeometryData = {
   kind: 'arc', p0: pt(1, 1), p1: pt(3, 3), radiusGrid: 2, largeArc: false, sweep: true,
 };
 const stroke = (id: string, geometry: GeometryData, nib: NibConfig = cm): StrokeObject => ({
-  id, geometry, nib, color: '#000000',
+  id, geometry, nib, color: '#000000', inkMode: 'flat',
 });
 const center = pt(8, 8);
 
@@ -118,6 +118,12 @@ describe('JSON 入出力', () => {
 
   it('保存した内容をそのまま読み込める', () => {
     expect(parseDocument(serializeDocument(doc))).toEqual(doc);
+  });
+
+  it('後から追加した項目がない古いファイルも読み込める', () => {
+    const { showCircleGuide: _c, showMarginGuide: _m, ...grid } = doc.grid;
+    const strokes = doc.strokes.map(({ inkMode: _, ...rest }) => rest);
+    expect(parseDocument(JSON.stringify({ ...doc, grid, strokes }))).toEqual(doc);
   });
 
   it.each([

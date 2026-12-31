@@ -3,6 +3,7 @@ import type {
   DocumentState,
   GeometryData,
   GridConfig,
+  InkMode,
   NibConfig,
   Point,
   StrokeObject,
@@ -20,6 +21,8 @@ export function createDocument(): DocumentState {
       subdivisions: 1,
       showRuledLines: true,
       showDots: true,
+      showCircleGuide: false,
+      showMarginGuide: false,
     },
     background: { type: 'paper', color: '#ffffff' },
     strokes: [],
@@ -55,6 +58,10 @@ function integer(value: unknown, path: string, min: number, max: number): number
 function boolean(value: unknown, path: string): boolean {
   return typeof value === 'boolean' ? value : fail(path);
 }
+
+/** 後から追加した項目。古いファイルには存在しないので false とみなす */
+const optionalBoolean = (value: unknown, path: string): boolean =>
+  value === undefined ? false : boolean(value, path);
 
 function string(value: unknown, path: string): string {
   return typeof value === 'string' && value !== '' ? value : fail(path);
@@ -112,6 +119,11 @@ function nib(value: unknown, path: string): NibConfig {
   }
 }
 
+function inkMode(value: unknown, path: string): InkMode {
+  if (value === undefined) return 'flat'; // この項目がない古いファイル
+  return value === 'flat' || value === 'translucent' ? value : fail(path);
+}
+
 function stroke(value: unknown, path: string): StrokeObject {
   const o = object(value, path);
   return {
@@ -119,6 +131,7 @@ function stroke(value: unknown, path: string): StrokeObject {
     geometry: geometry(o.geometry, `${path}.geometry`),
     nib: nib(o.nib, `${path}.nib`),
     color: color(o.color, `${path}.color`),
+    inkMode: inkMode(o.inkMode, `${path}.inkMode`),
     ...(o.groupId === undefined ? {} : { groupId: string(o.groupId, `${path}.groupId`) }),
   };
 }
@@ -132,6 +145,8 @@ function grid(value: unknown): GridConfig {
     subdivisions: integer(o.subdivisions, 'grid.subdivisions', 1, 2) === 1 ? 1 : 2,
     showRuledLines: boolean(o.showRuledLines, 'grid.showRuledLines'),
     showDots: boolean(o.showDots, 'grid.showDots'),
+    showCircleGuide: optionalBoolean(o.showCircleGuide, 'grid.showCircleGuide'),
+    showMarginGuide: optionalBoolean(o.showMarginGuide, 'grid.showMarginGuide'),
   };
 }
 

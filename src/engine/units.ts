@@ -7,10 +7,12 @@ export const toSvgPoint = (p: Point): Point => ({ x: p.x * UNIT_SCALE, y: p.y * 
 
 export const mmToSvg = (mm: number, unitMm: number): number => mm * (UNIT_SCALE / unitMm);
 
-/** 小数点以下 2 桁に丸め、末尾ゼロと負のゼロを除く */
-export const formatNumber = (n: number): string => String(Number(n.toFixed(2)) + 0);
+/** 指定桁数に丸め、末尾ゼロと負のゼロを除く */
+export const formatNumber = (n: number, decimals = 2): string =>
+  String(Number(n.toFixed(decimals)) + 0);
 
-export const formatPoint = (p: Point): string => `${formatNumber(p.x)} ${formatNumber(p.y)}`;
+export const formatPoint = (p: Point, decimals?: number): string =>
+  `${formatNumber(p.x, decimals)} ${formatNumber(p.y, decimals)}`;
 
 /** 最寄りのスナップ点（グリッド範囲内）を返す */
 export function snapToGrid(

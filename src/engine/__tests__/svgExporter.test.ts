@@ -11,6 +11,8 @@ const doc: DocumentState = {
     subdivisions: 1,
     showRuledLines: true,
     showDots: true,
+    showCircleGuide: true,
+    showMarginGuide: true,
   },
   background: { type: 'paper', color: '#ffffff' },
   strokes: [
@@ -19,12 +21,14 @@ const doc: DocumentState = {
       geometry: { kind: 'line', p0: { x: 0, y: 0 }, p1: { x: 2, y: 0 } },
       nib: { type: 'M', widthMm: 0.55 },
       color: '#1f2a44',
+      inkMode: 'flat',
     },
     {
       id: 'b',
       geometry: { kind: 'line', p0: { x: 1, y: 1 }, p1: { x: 1, y: 3 } },
       nib: { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 0 },
       color: '#1f2a44',
+      inkMode: 'flat',
     },
   ],
 };
@@ -56,5 +60,41 @@ describe('exportSvg', () => {
       strokes: [{ ...doc.strokes[0]!, color: '"/><script>' }],
     };
     expect(exportSvg(malicious, { includeBackground: false })).not.toContain('<script>');
+  });
+
+  it('描いた範囲に合わせ、正方形にもできる', () => {
+    // a は半径 2.75 の線、b は幅 11 × 厚み 2.2 の矩形を掃引したもの
+    const viewBox = (options: Parameters<typeof exportSvg>[1]) =>
+      /viewBox="([^"]*)"/.exec(exportSvg(doc, { area: 'content', ...options }))?.[1];
+    expect(viewBox({ padding: 0, square: false })).toBe('-2.75 -2.75 145.5 213.85');
+    expect(viewBox({ padding: 1, square: true })).toBe('-106.93 -72.75 353.85 353.85');
+    const empty = { ...doc, strokes: [] };
+    expect(exportSvg(empty, { area: 'content' })).toContain('viewBox="0 0 1120 560"');
+  });
+
+  it('透過インクは乗算で出力し、外側の背景とは混ざらないようにする', () => {
+    const svg = exportSvg({
+      ...doc,
+      strokes: doc.strokes.map((s) => ({ ...s, inkMode: 'translucent' })),
+    });
+    expect(svg).toContain('stroke-opacity="0.85" style="mix-blend-mode:multiply"');
+    expect(svg).toContain('fill-opacity="0.85" style="mix-blend-mode:multiply"');
+    expect(svg).toContain('style="isolation:isolate"');
+  });
+
+  it('切り抜き・寸法・罫線を指定できる', () => {
+    const svg = exportSvg(doc, { crop: 'circle', size: 512, includeGrid: true });
+    expect(svg).toContain('<clipPath id="dotnib-crop"><circle cx="560" cy="280" r="280"/></clipPath>');
+    expect(svg).toContain('width="512" height="256"');
+    expect(svg).toContain('M0 0H1120');
+    expect(svg).toContain('M1120 560h0');
+  });
+
+  it('アウトライン化すると stroke を使わない', () => {
+    expect(exportSvg(doc, { outline: true })).not.toContain('stroke');
+  });
+
+  it('座標の桁数を変えられる', () => {
+    expect(exportSvg(doc, { decimals: 0 })).toContain('d="M65 69L76 69L76 211L65 211Z"');
   });
 });

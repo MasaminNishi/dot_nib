@@ -37,12 +37,16 @@ export type GeometryData =
       sweep: boolean;
     };
 
+/** flat: 不透明, translucent: 半透明の乗算（重なりが濃くなる） */
+export type InkMode = 'flat' | 'translucent';
+
 export interface StrokeObject {
   id: string;
   geometry: GeometryData;
   nib: NibConfig;
   /** #rrggbb */
   color: string;
+  inkMode: InkMode;
   /** 対称描画で同時に作られたストロークに共通の値 */
   groupId?: string;
 }
@@ -55,6 +59,10 @@ export interface GridConfig {
   subdivisions: 1 | 2;
   showRuledLines: boolean;
   showDots: boolean;
+  /** 丸アイコンに切り抜かれる範囲（内接円）の表示 */
+  showCircleGuide: boolean;
+  /** 用紙の端から 1 マス内側の枠の表示 */
+  showMarginGuide: boolean;
 }
 
 export interface BackgroundConfig {
