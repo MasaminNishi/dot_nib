@@ -1,0 +1,32 @@
+---
+name: verify-ui
+description: DotNib の UI を実ブラウザ（headless Chromium）で操作し、描画結果とスクリーンショットを確認する。src/components や src/store を変更したとき、各フェーズの完了確認、見た目の不具合調査で使う。
+---
+
+# UI の動作確認
+
+1. 開発サーバーをバックグラウンドで起動する: `nix run .#dev -- --port 5199 --strictPort`
+2. シナリオを実行する。出力先はリポジトリの外（scratchpad など）にする。
+
+   ```sh
+   nix run .#verify-ui -- .claude/skills/verify-ui/scenarios/phase1.mjs <出力先> http://localhost:5199
+   ```
+
+3. 出力された PNG を Read で開き、線の太さ・端の形・グリッドとの一致を目で確認する。
+4. 起動した開発サーバーを止める。
+
+`FAIL` の項目、ブラウザの例外、`console.error` のいずれかがあれば終了コードは 1 になる。
+
+## シナリオの追加
+
+機能を追加したら `scenarios/` に `export default async function (page)` を書く。既存のシナリオは回帰確認として残す。
+
+`page` で使えるもの:
+
+- `clickDot(x, y, button?)` / `hoverDot(x, y)`: グリッド座標で操作
+- `click(name)`: 表示テキストか `aria-label` の一致で要素をクリック
+- `key(key, modifiers?)`: キー入力（2 = Ctrl、10 = Ctrl+Shift）
+- `evaluate(js)`: ページ内で式を評価
+- `expect(label, actual, expected)`: 結果の照合
+- `screenshot(name)`: `<出力先>/<name>.png` に保存
+- `send(method, params)`: CDP を直接呼ぶ / `outDir`: 出力先の絶対パス

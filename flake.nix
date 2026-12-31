@@ -80,8 +80,7 @@
             };
 
           mkScriptApp =
-            name: description:
-            mkApp name description (linkNodeModules + ''exec npm run ${name} -- "$@"'');
+            name: description: mkApp name description (linkNodeModules + ''exec npm run ${name} -- "$@"'');
         in
         {
           packages.default = mkCheck "dist" "build" "cp -r dist $out";
@@ -103,6 +102,12 @@
             npm = mkApp "npm" "依存関係の追加・更新（lock のみ）" ''
               export npm_config_package_lock_only=true
               exec npm "$@"
+            '';
+          }
+          // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            verify-ui = mkApp "verify-ui" "Chromium で UI シナリオを実行" ''
+              export CHROMIUM=${lib.getExe pkgs.chromium}
+              exec node .claude/skills/verify-ui/drive.mjs "$@"
             '';
           };
 
