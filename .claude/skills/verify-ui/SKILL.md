@@ -26,8 +26,9 @@ description: DotNib の UI を実ブラウザ（headless Chromium）で操作し
 `page` で使えるもの:
 
 - `clickDot(x, y, button?)` / `hoverDot(x, y)`: グリッド座標で操作
+- `dragDot(x0, y0, x1, y1, modifiers?)` / `doubleClickDot(x, y)` / `reload()`
 - `click(name)`: 表示テキストか `aria-label` の一致で要素をクリック
-- `key(key, modifiers?)`: キー入力（2 = Ctrl、10 = Ctrl+Shift）
+- `key(key, modifiers?)`: キー入力（2 = Ctrl、8 = Shift、10 = Ctrl+Shift）
 - `evaluate(js)`: ページ内で式を評価
 - `expect(label, actual, expected)`: 結果の照合
 - `screenshot(name)`: `<出力先>/<name>.png` に保存

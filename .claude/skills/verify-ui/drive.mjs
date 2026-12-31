@@ -94,6 +94,25 @@ try {
     evaluate,
     hoverDot: async (x, y) => mouse('mouseMoved', await dot(x, y)),
     clickDot: async (x, y, button) => clickAt(await dot(x, y), button),
+    /** modifiers は key と同じ */
+    dragDot: async (x0, y0, x1, y1, modifiers = 0) => {
+      const [from, to] = [await dot(x0, y0), await dot(x1, y1)];
+      const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+      const common = { button: 'left', modifiers };
+      const event = (type, p, extra) =>
+        send('Input.dispatchMouseEvent', { type, ...p, ...common, ...extra });
+      await mouse('mouseMoved', from);
+      await event('mousePressed', from, { clickCount: 1 });
+      await event('mouseMoved', middle, { buttons: 1 });
+      await event('mouseMoved', to, { buttons: 1 });
+      await event('mouseReleased', to, { clickCount: 1 });
+    },
+    doubleClickDot: async (x, y) => {
+      const p = await dot(x, y);
+      for (const clickCount of [1, 2])
+        for (const type of ['mousePressed', 'mouseReleased'])
+          await send('Input.dispatchMouseEvent', { type, ...p, button: 'left', clickCount });
+    },
     /** 表示テキストまたは aria-label が一致する要素をクリックする */
     click: async (name) => {
       const p = await evaluate(`(() => {
@@ -127,15 +146,26 @@ try {
     },
   };
 
+  const waitForCanvas = () =>
+    evaluate(`new Promise((ok) => {
+      const wait = () => document.querySelector('[data-testid=canvas]') 
+        ? setTimeout(ok, 100) // キー操作の登録（useEffect）を待つ
+        : setTimeout(wait, 50);
+      wait();
+    })`);
+  page.reload = async () => {
+    const reloaded = new Promise((ok) => (onLoad = ok));
+    await send('Page.reload');
+    await reloaded;
+    await waitForCanvas();
+  };
+
   await send('Page.enable');
   await send('Runtime.enable');
   const loaded = new Promise((ok) => (onLoad = ok));
   await send('Page.navigate', { url });
   await loaded;
-  await evaluate(`new Promise((ok) => {
-    const wait = () => document.querySelector('[data-testid=canvas]') ? ok() : setTimeout(wait, 50);
-    wait();
-  })`);
+  await waitForCanvas();
 
   const scenario = await import(pathToFileURL(resolve(scenarioPath)));
   await scenario.default(page);
