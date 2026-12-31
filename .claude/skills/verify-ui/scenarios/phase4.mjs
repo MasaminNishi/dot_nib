@@ -47,7 +47,7 @@ export default async function phase4(page) {
   await page.click('重なりを濃くする');
   await page.click('紺碧');
   await page.evaluate(`(() => {
-    const slider = [...document.querySelectorAll('label')].find((l) => l.textContent.startsWith('幅')).querySelector('input');
+    const slider = [...document.querySelectorAll('label')].find((l) => l.textContent.startsWith('太幅')).querySelector('input');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(slider, 3);
     slider.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);

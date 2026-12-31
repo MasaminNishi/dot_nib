@@ -4,7 +4,37 @@ const LAST = `(() => {
   return [p.getAttribute('stroke-width'), p.getAttribute('stroke-linecap')];
 })()`;
 
+/** ニブ設定の並びと、選ばれているボタン */
+const PANEL = `(() => {
+  const section = [...document.querySelectorAll('aside section')].find((s) => s.querySelector('h2').textContent === 'ニブ');
+  const sliders = [...section.querySelectorAll('label')].map((l) => l.querySelector('span').firstChild.textContent);
+  const group = section.querySelector('[aria-label=角度]');
+  return {
+    sliders,
+    buttons: [...group.querySelectorAll('button')].map((b) => b.textContent),
+    selected: [...group.querySelectorAll('[aria-pressed=true]')].map((b) => b.textContent),
+  };
+})()`;
+
 export default async function widthMode(page) {
+  const sliders = ['太幅', '細幅'];
+  const modes = ['変化する', '常に太い', '常に細い'];
+  const angles = ['-45°', '0°', '45°', '90°'];
+  page.expect('変化する: 角度を選べる', await page.evaluate(PANEL), {
+    sliders, buttons: [...modes, ...angles], selected: ['変化する', '45°'],
+  });
+  await page.click('-45°');
+  page.expect('-45° を選択', (await page.evaluate(PANEL)).selected, ['変化する', '-45°']);
+  await page.screenshot('nib-panel');
+  for (const mode of ['常に太い', '常に細い']) {
+    await page.click(mode);
+    page.expect(`${mode}: バーは 2 本のまま`, await page.evaluate(PANEL), {
+      sliders, buttons: modes, selected: [mode],
+    });
+  }
+  await page.click('変化する');
+  await page.click('45°');
+
   const draw = async (...points) => {
     for (const [x, y] of points) await page.clickDot(x, y);
   };

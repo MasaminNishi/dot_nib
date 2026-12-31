@@ -23,7 +23,7 @@ export default async function joints(page) {
   };
 
   await page.click('常に太い');
-  await slide('幅', 3);
+  await slide('太幅', 3);
   await polyline([1, 1], [4, 1], [4, 4], [1, 4], [1, 1]); // 長方形
   await polyline([7, 1], [9, 3], [7, 5], [5, 3], [7, 1]); // 菱形
   await polyline([12, 1], [15, 5], [10, 4], [12, 1]); // 三角形

@@ -41,7 +41,7 @@ export default async function phase2(page) {
   // 同じ種類の曲線を太めの CM ニブで描いて目視する
   await page.key('2');
   await page.evaluate(`(() => {
-    const slider = [...document.querySelectorAll('label')].find((l) => l.textContent.startsWith('幅')).querySelector('input');
+    const slider = [...document.querySelectorAll('label')].find((l) => l.textContent.startsWith('太幅')).querySelector('input');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(slider, 3);
     slider.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
