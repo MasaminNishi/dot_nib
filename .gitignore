@@ -1,0 +1,8 @@
+node_modules
+dist
+result
+result-*
+.vite
+.direnv
+*.local
+.claude/settings.local.json
