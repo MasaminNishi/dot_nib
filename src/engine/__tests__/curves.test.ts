@@ -20,9 +20,15 @@ const CURVES: Record<string, GeometryData> = {
   四分円: quarter,
   半円: { ...quarter, p1: pt(2, 0), sweep: false },
   優弧: { ...quarter, largeArc: true },
-  円: { kind: 'circle', center: pt(1, 1), rim: pt(2, 1) },
-  斜めに半径を取った円: { kind: 'circle', center: pt(1, 1), rim: pt(1.5, 1.5) },
   小さな半円: { ...quarter, p1: pt(0.5, 0), radiusGrid: 0.25 },
+};
+
+const CIRCLE: GeometryData = { kind: 'circle', center: pt(1, 1), rim: pt(2, 1) };
+/** 円には、ペン先の掃引とは別の描き方がある */
+const CONSTANT_WIDTH_CURVES: Record<string, GeometryData> = {
+  ...CURVES,
+  円: CIRCLE,
+  斜めに半径を取った円: { kind: 'circle', center: pt(1, 1), rim: pt(1.5, 1.5) },
 };
 
 const parsePolygon = (d: string): Point[] =>
@@ -84,12 +90,12 @@ describe('CM ニブの曲線掃引', () => {
     });
   });
 
-  it.each(Object.entries(CURVES))('M ニブのアウトライン化: %s', (_, geometry) => {
+  it.each(Object.entries(CONSTANT_WIDTH_CURVES))('M ニブのアウトライン化: %s', (_, geometry) => {
     expect(mismatches(geometry, { type: 'M', widthMm: 0.55 })).toEqual([]);
     expect(mismatches(geometry, { type: 'M', widthMm: 3 })).toEqual([]);
   });
 
-  it.each(Object.entries(CURVES))('太さ一定の CM ニブのアウトライン化: %s', (_, geometry) => {
+  it.each(Object.entries(CONSTANT_WIDTH_CURVES))('太さ一定の CM ニブのアウトライン化: %s', (_, geometry) => {
     // 端の角形キャップを除けば、直径が同じ丸ペンの掃引範囲と一致する
     for (const widthMode of ['thick', 'thin'] as const) {
       const nib: CMNibConfig = { type: 'CM', widthMm: 3, thicknessMm: 0.4, angleDeg: 30, widthMode };
@@ -120,7 +126,7 @@ describe('CM ニブの曲線掃引', () => {
     const nib: CMNibConfig = {
       type: 'CM', widthMm: 3, thicknessMm: 0.4, angleDeg: 30, widthMode: 'thick',
     };
-    const geometry = CURVES['円']!;
+    const geometry = CIRCLE;
     const { d } = buildStrokeShape({ geometry, nib }, 7, { outline: true });
     for (const p of parsePolygon(d)) {
       // 継ぎ目の点は塗りの内側に隠れてよいが、円環の外に出てはいけない
@@ -162,12 +168,55 @@ describe('CM ニブの曲線掃引', () => {
   });
 });
 
+describe('太さが変化する円', () => {
+  const nib: CMNibConfig = {
+    type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 0, widthMode: 'angled',
+  };
+  const circle = (radius: number): GeometryData => ({
+    kind: 'circle', center: pt(1, 1), rim: pt(1 + radius, 1),
+  });
+  /** 出力した楕円の半径 [外側の幅方向, 外側の直交方向, 内側…] */
+  const radii = (radius: number, patch: Partial<CMNibConfig> = {}) => {
+    const { d } = buildStrokeShape({ geometry: circle(radius), nib: { ...nib, ...patch } }, 7);
+    return [...d.matchAll(/A([\d.]+) ([\d.]+)/g)]
+      .filter((_, i) => i % 2 === 0)
+      .flatMap((m) => [Number(m[1]), Number(m[2])]);
+  };
+
+  it('大きい円は設定どおりの太幅・細幅になる', () => {
+    expect(radii(1)).toEqual([75.5, 71.1, 64.5, 68.9]);
+  });
+
+  it('小さい円は太幅を半径の 35% に控える', () => {
+    const [a, , c] = radii(0.25) as [number, number, number];
+    expect(a - c).toBeCloseTo(17.5 * 0.35, 1);
+  });
+
+  it('細幅より細くはせず、線が太すぎるときは穴のない形になる', () => {
+    const [, b, , d] = radii(0.25, { thicknessMm: 1 }) as [number, number, number, number];
+    expect(b - d).toBeCloseTo(10);
+    expect(radii(0.25, { widthMm: 5, thicknessMm: 4 })).toHaveLength(2);
+  });
+
+  it('ニブ角に合わせて楕円を傾け、内側は逆回りにする', () => {
+    const { d } = buildStrokeShape({ geometry: circle(1), nib: { ...nib, angleDeg: 135 } }, 7);
+    expect(d.match(/ 135 0 1 /g)).toHaveLength(2);
+    expect(d.match(/ 135 0 0 /g)).toHaveLength(2);
+  });
+
+  it('描画範囲は外側の楕円に合う', () => {
+    const bounds = strokeBounds([{ geometry: circle(1), nib }], 7)!;
+    expect(bounds.width).toBeCloseTo(151);
+    expect(bounds.height).toBeCloseTo(142.2);
+  });
+});
+
 describe('M ニブの曲線', () => {
   it.each([
     [CURVES['二次ベジェ']!, 'M0 0Q70 140 140 0'],
     [CURVES['S字']!, 'M0 0C140 0 0 140 140 140'],
     [quarter, 'M0 0A70 70 0 0 1 70 70'],
-    [CURVES['円']!, 'M140 70A70 70 0 0 1 0 70A70 70 0 0 1 140 70Z'],
+    [CIRCLE, 'M140 70A70 70 0 0 1 0 70A70 70 0 0 1 140 70Z'],
   ])('SVG の曲線コマンドで出力する', (geometry, d) => {
     expect(buildStrokeShape({ geometry, nib: { type: 'M', widthMm: 0.55 } }, 7).d).toBe(d);
   });

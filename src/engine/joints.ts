@@ -1,6 +1,6 @@
 import type { GeometryData, InkMode, NibConfig, Point } from '../types/document';
 import { cross, distance, distanceToSegment, flattenGeometry } from './geometry';
-import { bandHalfWidth, type EndCap, type StrokeEnds } from './nibStroke';
+import { strokeHalfWidth, type EndCap, type StrokeEnds } from './nibStroke';
 
 /**
  * 同じドットに集まる線の角を整える。
@@ -26,6 +26,9 @@ interface Arm {
   direction: Point;
   angle: number;
   halfWidth: number;
+  /** 進行方向ごとの半幅 */
+  halfWidthAt: (direction: Point) => number;
+  isCircle: boolean;
   nib: NibConfig;
   inkMode: InkMode;
 }
@@ -82,20 +85,23 @@ function flatPath(geometry: GeometryData): FlatPath {
 }
 
 function createArm(
-  { nib, inkMode }: JointStroke,
+  { geometry, nib, inkMode }: JointStroke,
   stroke: number,
   end: Arm['end'],
   path: Point[],
   unitMm: number,
 ): Arm {
   const direction = unit(path[0]!, path[1]!);
+  const halfWidthAt = (d: Point) => strokeHalfWidth(geometry, nib, unitMm, d);
   return {
     stroke,
     end,
     path,
     direction,
     angle: Math.atan2(direction.y, direction.x),
-    halfWidth: bandHalfWidth(nib, unitMm, direction),
+    halfWidth: halfWidthAt(direction),
+    halfWidthAt,
+    isCircle: geometry.kind === 'circle',
     nib,
     inkMode,
   };
@@ -131,8 +137,8 @@ function pathsThrough(p: Point, path: FlatPath): Point[][] {
 }
 
 /** 点の側から奥へ向かう縁の点列。side は進行方向に対して +1: 左回り側, -1: 右回り側 */
-function edgePoints(arm: Arm, side: 1 | -1, unitMm: number, widest: number): Point[] {
-  const { path, direction, nib } = arm;
+function edgePoints(arm: Arm, side: 1 | -1, widest: number): Point[] {
+  const { path, direction, halfWidthAt } = arm;
   const total = path.slice(1).reduce((sum, b, i) => sum + distance(path[i]!, b), 0);
   const limit = Math.min(widest * TRIM_LIMIT, total * TRIM_LENGTH_RATIO);
   const foot = footOf(arm, side);
@@ -142,7 +148,7 @@ function edgePoints(arm: Arm, side: 1 | -1, unitMm: number, widest: number): Poi
     const [a, b] = [path[i]!, path[i + 1]!];
     const d = unit(a, b);
     const length = Math.min(distance(a, b), limit - travelled);
-    const offset = add(a, normal(d), side * bandHalfWidth(nib, unitMm, d));
+    const offset = add(a, normal(d), side * halfWidthAt(d));
     edge.push(offset, add(offset, d, length));
     travelled += length;
   }
@@ -187,7 +193,7 @@ interface Boundary {
 }
 
 /** a の左回り側の縁と、そこから gap だけ回った b の右回り側の縁をつなぐ */
-function connect(a: Arm, b: Arm, gap: number, unitMm: number): Boundary {
+function connect(a: Arm, b: Arm, gap: number): Boundary {
   const p = a.path[0]!;
   const widest = Math.max(a.halfWidth, b.halfWidth);
   const [footA, footB] = [footOf(a, 1), footOf(b, -1)];
@@ -197,8 +203,8 @@ function connect(a: Arm, b: Arm, gap: number, unitMm: number): Boundary {
   if (gap < Math.PI) {
     const tip = edgeIntersection(
       p,
-      edgePoints(a, 1, unitMm, widest),
-      edgePoints(b, -1, unitMm, widest),
+      edgePoints(a, 1, widest),
+      edgePoints(b, -1, widest),
     );
     if (tip) return { tip };
     // ほぼ一直線で太さが違うと交点が遠くなる。鋭角で遠い場合は重ねるだけでよい
@@ -229,15 +235,15 @@ function connect(a: Arm, b: Arm, gap: number, unitMm: number): Boundary {
   };
 }
 
-const nibKey = (nib: NibConfig): string =>
-  nib.type === 'CM' && nib.widthMode === 'angled'
+const nibKey = ({ nib, isCircle }: Arm): string =>
+  !isCircle && nib.type === 'CM' && nib.widthMode === 'angled'
     ? `${nib.widthMm},${nib.thicknessMm},${nib.angleDeg % 180}`
     : '';
 
-/** 全て同じ持ち方のペン先なら、端の形が揃っているので手を加えない */
+/** 円は太さの出し方が違うので含めない。全て同じ持ち方のペン先なら、端の形が揃っているので手を加えない */
 const sharesNib = (arms: readonly Arm[]): boolean => {
-  const key = nibKey(arms[0]!.nib);
-  return key !== '' && arms.every((arm) => nibKey(arm.nib) === key);
+  const key = nibKey(arms[0]!);
+  return key !== '' && arms.every((arm) => nibKey(arm) === key);
 };
 
 /** arm の片側の切り口。縁の側から点へ向かう順 */
@@ -294,7 +300,7 @@ export function resolveJoints(strokes: readonly JointStroke[], unitMm: number): 
       const next = (i + 1) % arms.length;
       const b = arms[next]!;
       const gap = b.angle - a.angle + (next === 0 ? Math.PI * 2 : 0);
-      const { tip, shoulderA, shoulderB } = connect(a, b, gap, unitMm);
+      const { tip, shoulderA, shoulderB } = connect(a, b, gap);
       caps[i]!.ccw = capSide(a, b, 1, tip, shoulderA);
       caps[next]!.cw = capSide(b, a, -1, tip, shoulderB);
     });

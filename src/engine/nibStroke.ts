@@ -174,6 +174,92 @@ function simplifyOutline(outline: Point[], nib: NibConfig, unitMm: number): Poin
   return simplifyPolyline([...outline, outline[0]!], epsilon).slice(0, -1);
 }
 
+/** 円の線の太さの上限（半径に対する比率） */
+const RING_WIDTH_RATIO = 0.35;
+
+/** 太さが変化する円。中心を共有する内外 2 つの楕円で表す（SVG 単位） */
+interface Ring {
+  center: Point;
+  radius: number;
+  /** 楕円の第 1 軸の向き（度）。ペン先の幅方向 */
+  angleDeg: number;
+  /** 第 1 軸の向きと、それに直交する向きでの線の太さ */
+  widths: [number, number];
+}
+
+/**
+ * 「変化する」CM ニブの円の形。
+ * ペン先をそのまま一周させると、小さい円では内側が目の形に尖り、外側も歪む。
+ * そこで内外を楕円にし、線の太さを半径に応じて控える（細幅より細くはしない）。
+ */
+function angledRing(geometry: GeometryData, nib: NibConfig, unitMm: number): Ring | null {
+  if (geometry.kind !== 'circle' || nib.type !== 'CM' || nib.widthMode !== 'angled') return null;
+  const radius = distance(geometry.center, geometry.rim) * UNIT_SCALE;
+  const width = mmToSvg(nib.widthMm, unitMm);
+  const thickness = mmToSvg(nib.thicknessMm, unitMm);
+  const limit = Math.max(radius * RING_WIDTH_RATIO, Math.min(width, thickness));
+  return {
+    center: toSvgPoint(geometry.center),
+    radius,
+    angleDeg: nib.angleDeg,
+    widths: [Math.min(width, limit), Math.min(thickness, limit)],
+  };
+}
+
+function ringPath({ center, radius, angleDeg, widths }: Ring, decimals?: number): string {
+  const theta = (angleDeg * Math.PI) / 180;
+  const ellipse = (side: 1 | -1): string => {
+    const [a, b] = widths.map((width) => radius + (side * width) / 2) as [number, number];
+    if (a <= 0 || b <= 0) return ''; // 線が半径より太く、穴が残らない
+    const axis = { x: a * Math.cos(theta), y: a * Math.sin(theta) };
+    const from = formatPoint({ x: center.x + axis.x, y: center.y + axis.y }, decimals);
+    const to = formatPoint({ x: center.x - axis.x, y: center.y - axis.y }, decimals);
+    const radii = `${formatNumber(a, decimals)} ${formatNumber(b, decimals)}`;
+    // 内側は逆回りにして、fill-rule="nonzero" でも穴になるようにする
+    const half = `A${radii} ${formatNumber(angleDeg, decimals)} 0 ${side === 1 ? 1 : 0} `;
+    return `M${from}${half}${to}${half}${from}Z`;
+  };
+  return ellipse(1) + ellipse(-1);
+}
+
+/** 外側の楕円上の点列 */
+function ringOutline({ center, radius, angleDeg, widths }: Ring): Point[] {
+  const theta = (angleDeg * Math.PI) / 180;
+  const [a, b] = widths.map((width) => radius + width / 2) as [number, number];
+  return Array.from({ length: 360 }, (_, i) => {
+    const t = (i * Math.PI) / 180;
+    const [u, v] = [a * Math.cos(t), b * Math.sin(t)];
+    return {
+      x: center.x + u * Math.cos(theta) - v * Math.sin(theta),
+      y: center.y + u * Math.sin(theta) + v * Math.cos(theta),
+    };
+  });
+}
+
+/** 円の中心線から縁までの距離。direction は接線の向き（単位ベクトル） */
+function ringHalfWidth({ radius, angleDeg, widths }: Ring, direction: Point): number {
+  const theta = (angleDeg * Math.PI) / 180;
+  // 中心から見た向きは接線と直交する
+  const u = -direction.y * Math.cos(theta) + direction.x * Math.sin(theta);
+  const v = direction.y * Math.sin(theta) + direction.x * Math.cos(theta);
+  const reach = (side: 1 | -1) => {
+    const [a, b] = widths.map((width) => Math.max(0, radius + (side * width) / 2)) as [number, number];
+    return a === 0 || b === 0 ? 0 : 1 / Math.hypot(u / a, v / b);
+  };
+  return Math.min(reach(1) - radius, radius - reach(-1));
+}
+
+/** 進行方向 direction での、中心線から縁までの距離（SVG 単位） */
+export function strokeHalfWidth(
+  geometry: GeometryData,
+  nib: NibConfig,
+  unitMm: number,
+  direction: Point,
+): number {
+  const ring = angledRing(geometry, nib, unitMm);
+  return ring ? ringHalfWidth(ring, direction) : bandHalfWidth(nib, unitMm, direction);
+}
+
 const hasEnds = (ends: StrokeEnds | undefined): boolean =>
   ends?.start !== undefined || ends?.finish !== undefined;
 
@@ -185,7 +271,7 @@ function sweepPath(geometry: GeometryData): Point[] {
 }
 
 /** 進行方向 direction（単位ベクトル）に対する、中心線から縁までの距離（SVG 単位） */
-export function bandHalfWidth(nib: NibConfig, unitMm: number, direction: Point): number {
+function bandHalfWidth(nib: NibConfig, unitMm: number, direction: Point): number {
   const constantMm = constantWidthMm(nib);
   if (constantMm !== null || nib.type === 'M') return mmToSvg(maxWidthMm(nib), unitMm) / 2;
   return Math.max(
@@ -193,13 +279,15 @@ export function bandHalfWidth(nib: NibConfig, unitMm: number, direction: Point):
   );
 }
 
-/** 線の輪郭（簡略化前） */
+/** 線の輪郭（簡略化前）。太さが変化する円では外側の縁だけを返す */
 function sweepGeometry(
   geometry: GeometryData,
   nib: NibConfig,
   unitMm: number,
   ends?: StrokeEnds,
 ): Point[] {
+  const ring = angledRing(geometry, nib, unitMm);
+  if (ring) return ringOutline(ring);
   const constantMm = constantWidthMm(nib);
   if (nib.type === 'CM' && constantMm === null) {
     if (geometry.kind === 'line' && !hasEnds(ends))
@@ -263,6 +351,8 @@ export function buildStrokeShape(
       linecap: nib.type === 'M' ? 'round' : 'square',
     };
   }
+  const ring = angledRing(geometry, nib, unitMm);
+  if (ring) return { kind: 'fill', d: ringPath(ring, decimals) };
   const points = simplifyOutline(sweepGeometry(geometry, nib, unitMm, ends), nib, unitMm);
   return { kind: 'fill', d: `M${points.map((p) => formatPoint(p, decimals)).join('L')}Z` };
 }

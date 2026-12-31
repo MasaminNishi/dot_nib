@@ -180,6 +180,34 @@ describe('組み合わせ', () => {
     }
   });
 
+  it('太さが変化する円につないだ線は、円の線の中に収まり、隙間もない', () => {
+    const angled = nib({ widthMode: 'angled', angleDeg: 135 });
+    for (const lineNib of [angled, nib()]) {
+      for (const degrees of [0, 45, 90, 135, 200, 300]) {
+        // 中心から外へ向かう線を、円周上の CENTER につなぐ
+        const [c, s] = [Math.cos(degrees * RAD), Math.sin(degrees * RAD)];
+        const strokes: JointStroke[] = [
+          {
+            geometry: { kind: 'circle', center: pt(CENTER.x - c, CENTER.y - s), rim: CENTER },
+            nib: angled,
+            inkMode: 'flat',
+          },
+          ray(degrees, lineNib),
+        ];
+        const end = resolveJoints(strokes, 7)[1]!.start!;
+        // 円の内側の縁は、中心線から最大でも太幅の半分
+        for (const p of [...end.ccw, ...end.cw]) {
+          const fromCenter = Math.hypot(
+            p.x - (CENTER.x - c) * UNIT_SCALE, p.y - (CENTER.y - s) * UNIT_SCALE,
+          );
+          expect(fromCenter).toBeGreaterThan(70 - H);
+          expect(fromCenter).toBeLessThan(70 + H);
+        }
+        expect(end.apex).not.toBeNull();
+      }
+    }
+  });
+
   it('太さが違っても、角の先で縁が揃う', () => {
     const shapes = polygons([ray(0), ray(90, nib({ widthMode: 'thin' }))]);
     const all = shapes.flat();
