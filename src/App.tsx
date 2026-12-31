@@ -4,7 +4,15 @@ import { Header } from './components/Header';
 import { ExportModal } from './components/Panels/ExportModal';
 import { Inspector } from './components/Panels/Inspector';
 import { ToolBar } from './components/Panels/ToolBar';
+import type { DrawTool } from './engine/drawing';
 import { useEditorStore } from './store/useEditorStore';
+
+const TOOL_KEYS: Partial<Record<string, DrawTool>> = {
+  l: 'line',
+  a: 'arc',
+  q: 'quad',
+  c: 'cubic',
+};
 
 function handleShortcut(event: KeyboardEvent) {
   const store = useEditorStore.getState();
@@ -16,7 +24,12 @@ function handleShortcut(event: KeyboardEvent) {
     else store.undo();
     return;
   }
-  if (key === 'escape') store.cancelDrawing();
+  const tool = TOOL_KEYS[key];
+  if (tool) store.setTool(tool);
+  else if (key === ' ' && store.pendingPoints.length > 0) {
+    event.preventDefault();
+    store.flipArc();
+  } else if (key === 'escape') store.cancelDrawing();
   else if (key === '1') store.setNibType('M');
   else if (key === '2') store.setNibType('CM');
 }

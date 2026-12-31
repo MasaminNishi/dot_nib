@@ -1,4 +1,12 @@
 import { create } from 'zustand';
+import {
+  acceptsPoint,
+  geometryFromPoints,
+  requiredPoints,
+  type ArcMode,
+  type DrawMode,
+  type DrawTool,
+} from '../engine/drawing';
 import type {
   BackgroundConfig,
   CMNibConfig,
@@ -20,15 +28,19 @@ interface EditorState {
   mNib: MNibConfig;
   cmNib: CMNibConfig;
   color: string;
-  /** 連続描画（ポリライン）モード */
+  mode: DrawMode;
+  /** 直線の連続描画（ポリライン）モード */
   continuous: boolean;
-  /** 直線の確定済み始点 */
-  pendingStart: Point | null;
+  /** 描画中ストロークの確定済みの点。始点, 終点, 制御点… の順 */
+  pendingPoints: Point[];
 
   setNibType: (type: NibType) => void;
   updateMNib: (patch: Partial<Omit<MNibConfig, 'type'>>) => void;
   updateCMNib: (patch: Partial<Omit<CMNibConfig, 'type'>>) => void;
   setColor: (color: string) => void;
+  setTool: (tool: DrawTool) => void;
+  setArcMode: (arcMode: ArcMode) => void;
+  flipArc: () => void;
   setContinuous: (continuous: boolean) => void;
   updateGrid: (patch: Partial<GridConfig>) => void;
   setBackground: (patch: Partial<BackgroundConfig>) => void;
@@ -63,14 +75,18 @@ export const useEditorStore = create<EditorState>()((set) => ({
   mNib: { type: 'M', widthMm: 0.55 },
   cmNib: { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 45 },
   color: '#1f2a44',
+  mode: { tool: 'line', arcMode: 'quarter', arcFlipped: false },
   continuous: false,
-  pendingStart: null,
+  pendingPoints: [],
 
   setNibType: (nibType) => set({ nibType }),
   updateMNib: (patch) => set((s) => ({ mNib: { ...s.mNib, ...patch } })),
   updateCMNib: (patch) => set((s) => ({ cmNib: { ...s.cmNib, ...patch } })),
   setColor: (color) => set({ color }),
-  setContinuous: (continuous) => set({ continuous }),
+  setTool: (tool) => set((s) => ({ mode: { ...s.mode, tool }, pendingPoints: [] })),
+  setArcMode: (arcMode) => set((s) => ({ mode: { ...s.mode, arcMode }, pendingPoints: [] })),
+  flipArc: () => set((s) => ({ mode: { ...s.mode, arcFlipped: !s.mode.arcFlipped } })),
+  setContinuous: (continuous) => set({ continuous, pendingPoints: [] }),
   updateGrid: (patch) =>
     set((s) => ({ doc: { ...s.doc, grid: { ...s.doc.grid, ...patch } } })),
   setBackground: (patch) =>
@@ -78,12 +94,18 @@ export const useEditorStore = create<EditorState>()((set) => ({
 
   clickPoint: (point) =>
     set((s) => {
-      if (!s.pendingStart) return { pendingStart: point };
-      // 連続描画中に同じ点をもう一度クリックしたら終了。単発なら点打ちになる。
-      if (s.continuous && samePoint(s.pendingStart, point)) return { pendingStart: null };
+      const continuous = s.continuous && s.mode.tool === 'line';
+      const last = s.pendingPoints.at(-1);
+      // 連続描画中に同じ点をもう一度クリックしたら終了。単発の直線なら点打ちになる。
+      if (continuous && last && samePoint(last, point)) return { pendingPoints: [] };
+      if (!acceptsPoint(s.mode, s.pendingPoints, point)) return s;
+      const points = [...s.pendingPoints, point];
+      const geometry =
+        points.length === requiredPoints(s.mode) ? geometryFromPoints(s.mode, points) : null;
+      if (!geometry) return { pendingPoints: points };
       const stroke: StrokeObject = {
         id: crypto.randomUUID(),
-        geometry: { kind: 'line', p0: s.pendingStart, p1: point },
+        geometry,
         nib: selectNib(s),
         color: s.color,
       };
@@ -91,10 +113,10 @@ export const useEditorStore = create<EditorState>()((set) => ({
         doc: { ...s.doc, strokes: [...s.doc.strokes, stroke] },
         past: [...s.past, s.doc.strokes],
         future: [],
-        pendingStart: s.continuous ? point : null,
+        pendingPoints: continuous ? [point] : [],
       };
     }),
-  cancelDrawing: () => set({ pendingStart: null }),
+  cancelDrawing: () => set({ pendingPoints: [] }),
   undo: () =>
     set((s) => {
       const previous = s.past.at(-1);
@@ -103,7 +125,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
         doc: { ...s.doc, strokes: previous },
         past: s.past.slice(0, -1),
         future: [s.doc.strokes, ...s.future],
-        pendingStart: null,
+        pendingPoints: [],
       };
     }),
   redo: () =>
@@ -114,7 +136,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
         doc: { ...s.doc, strokes: next },
         past: [...s.past, s.doc.strokes],
         future,
-        pendingStart: null,
+        pendingPoints: [],
       };
     }),
 }));

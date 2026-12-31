@@ -1,9 +1,11 @@
 import { useState, type PointerEvent } from 'react';
 import { useShallow } from 'zustand/shallow';
+import { geometryFromPoints } from '../../engine/drawing';
 import { backgroundFill } from '../../engine/svgExporter';
 import { snapToGrid, toSvgPoint, UNIT_SCALE } from '../../engine/units';
 import { selectNib, useEditorStore } from '../../store/useEditorStore';
 import type { Point } from '../../types/document';
+import { ControlLines } from './ControlLines';
 import { GridOverlay } from './GridOverlay';
 import { StrokeLayer, StrokePath } from './StrokeLayer';
 
@@ -14,7 +16,8 @@ export function EditorCanvas() {
   const doc = useEditorStore((s) => s.doc);
   const nib = useEditorStore(useShallow(selectNib));
   const color = useEditorStore((s) => s.color);
-  const pendingStart = useEditorStore((s) => s.pendingStart);
+  const mode = useEditorStore((s) => s.mode);
+  const pendingPoints = useEditorStore((s) => s.pendingPoints);
   const clickPoint = useEditorStore((s) => s.clickPoint);
   const cancelDrawing = useEditorStore((s) => s.cancelDrawing);
   const [hover, setHover] = useState<Point | null>(null);
@@ -34,7 +37,8 @@ export function EditorCanvas() {
   const updateHover = (next: Point | null) =>
     setHover((prev) => (prev && next && prev.x === next.x && prev.y === next.y ? prev : next));
 
-  const markers = [pendingStart, hover].filter((p) => p !== null).map(toSvgPoint);
+  const points = hover ? [...pendingPoints, hover] : pendingPoints;
+  const ghost = pendingPoints.length > 0 ? geometryFromPoints(mode, points) : null;
 
   return (
     <svg
@@ -69,17 +73,18 @@ export function EditorCanvas() {
       {/* 書き出し範囲と見た目を揃えるため、用紙の外にはみ出す部分は切り取る */}
       <g clipPath="url(#paper-clip)">
         <StrokeLayer strokes={doc.strokes} unitMm={grid.unitMm} />
-        {pendingStart && hover && (
+        {ghost && (
           <g opacity={0.45}>
             <StrokePath
-              stroke={{ geometry: { kind: 'line', p0: pendingStart, p1: hover }, nib, color }}
+              stroke={{ geometry: ghost, nib, color }}
               unitMm={grid.unitMm}
             />
           </g>
         )}
       </g>
       <rect {...paper} fill="none" stroke="#c9c5b8" pointerEvents="none" />
-      {markers.map((p, i) => (
+      {ghost && <ControlLines geometry={ghost} />}
+      {points.map(toSvgPoint).map((p, i) => (
         <circle
           key={i}
           cx={p.x}

@@ -1,23 +1,16 @@
-import type { ReactNode } from 'react';
 import { useShallow } from 'zustand/shallow';
 import { selectNib, useEditorStore } from '../../store/useEditorStore';
 import type { BackgroundConfig, NibType } from '../../types/document';
 import { NibPreview } from './NibPreview';
+import { ToolOptions } from './ToolOptions';
+import { Section, Segments } from './controls';
 
-const ANGLE_PRESETS = [0, 30, 45, 90];
+const ANGLE_PRESETS = [0, 30, 45, 90].map((value) => ({ value, label: `${value}°` }));
 const GRID_SIZES = [8, 12, 16, 24, 32];
-const NIB_LABELS: Record<NibType, string> = { M: 'Mニブ', CM: 'CMニブ' };
-const segment =
-  'flex-1 rounded px-2 py-1 text-xs text-stone-600 hover:bg-stone-200 aria-pressed:bg-slate-800 aria-pressed:text-white';
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3 border-b border-stone-200 p-4">
-      <h2 className="text-xs font-semibold text-stone-800">{title}</h2>
-      {children}
-    </section>
-  );
-}
+const NIBS: { value: NibType; label: string }[] = [
+  { value: 'M', label: 'Mニブ' },
+  { value: 'CM', label: 'CMニブ' },
+];
 
 interface SliderProps {
   label: string;
@@ -71,20 +64,9 @@ export function Inspector() {
 
   return (
     <aside aria-label="設定" className="w-64 shrink-0 overflow-y-auto border-l border-stone-200 bg-white">
+      <ToolOptions />
       <Section title="ニブ">
-        <div className="flex gap-1 rounded-md bg-stone-100 p-1">
-          {(['M', 'CM'] as const).map((type) => (
-            <button
-              key={type}
-              type="button"
-              aria-pressed={s.nibType === type}
-              onClick={() => s.setNibType(type)}
-              className={segment}
-            >
-              {NIB_LABELS[type]}
-            </button>
-          ))}
-        </div>
+        <Segments options={NIBS} value={s.nibType} onChange={s.setNibType} />
         <NibPreview nib={nib} color={s.color} unitMm={grid.unitMm} />
         {nib.type === 'M' ? (
           <Slider
@@ -105,19 +87,11 @@ export function Inspector() {
               label="角度" unit="°" min={0} max={180} step={1}
               value={nib.angleDeg} onChange={(angleDeg) => s.updateCMNib({ angleDeg })}
             />
-            <div className="flex gap-1 rounded-md bg-stone-100 p-1">
-              {ANGLE_PRESETS.map((angleDeg) => (
-                <button
-                  key={angleDeg}
-                  type="button"
-                  aria-pressed={nib.angleDeg === angleDeg}
-                  onClick={() => s.updateCMNib({ angleDeg })}
-                  className={segment}
-                >
-                  {angleDeg}°
-                </button>
-              ))}
-            </div>
+            <Segments
+              options={ANGLE_PRESETS}
+              value={nib.angleDeg}
+              onChange={(angleDeg) => s.updateCMNib({ angleDeg })}
+            />
           </>
         )}
       </Section>
