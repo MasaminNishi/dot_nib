@@ -5,15 +5,17 @@ description: DotNib の UI を実ブラウザ（headless Chromium）で操作し
 
 # UI の動作確認
 
-1. 開発サーバーをバックグラウンドで起動する: `nix run .#dev -- --port 5199 --strictPort`
+1. ビルドして、別ポートでバックグラウンド配信する: `nix run .#build && nix run .#preview -- --port 5199 --strictPort`
+   - ユーザーが `nix run .#dev` を使用中だと、Vite のロックにより 2 つ目の dev サーバーは起動できない。使用中のサーバーは止めないこと。
+   - コードを変更したら `nix run .#build` をやり直す。
 2. シナリオを実行する。出力先はリポジトリの外（scratchpad など）にする。
 
    ```sh
-   nix run .#verify-ui -- .claude/skills/verify-ui/scenarios/phase1.mjs <出力先> http://localhost:5199
+   nix run .#verify-ui -- .claude/skills/verify-ui/scenarios/<シナリオ>.mjs <出力先> http://localhost:5199
    ```
 
 3. 出力された PNG を Read で開き、線の太さ・端の形・グリッドとの一致を目で確認する。
-4. 起動した開発サーバーを止める。
+4. 自分で起動した配信サーバーを止める。
 
 `FAIL` の項目、ブラウザの例外、`console.error` のいずれかがあれば終了コードは 1 になる。
 

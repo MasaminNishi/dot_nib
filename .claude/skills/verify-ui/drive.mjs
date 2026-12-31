@@ -14,7 +14,7 @@ if (!scenarioPath || !outArg) {
 const outDir = resolve(outArg);
 await mkdir(outDir, { recursive: true });
 await fetch(url).catch(() => {
-  console.error(`${url} に接続できません。先に nix run .#dev を起動してください。`);
+  console.error(`${url} に接続できません。先に配信サーバーを起動してください（SKILL.md 参照）。`);
   process.exit(2);
 });
 
