@@ -1,4 +1,5 @@
 import { useShallow } from 'zustand/shallow';
+import { INK_PRESETS } from '../../inks';
 import { selectNib, selectSelected, useEditorStore } from '../../store/useEditorStore';
 import type { BackgroundConfig, NibType } from '../../types/document';
 import { NibPreview } from './NibPreview';
@@ -52,6 +53,7 @@ export function Inspector() {
   const drawingNib = useEditorStore(useShallow(selectNib));
   const nib = selected?.nib ?? drawingNib;
   const color = selected?.color ?? s.color;
+  const inkMode = selected?.inkMode ?? s.inkMode;
   const { grid, background } = s.doc;
 
   return (
@@ -90,6 +92,20 @@ export function Inspector() {
       </Section>
 
       <Section title="インク">
+        <div className="flex justify-between">
+          {INK_PRESETS.map((ink) => (
+            <button
+              key={ink.name}
+              type="button"
+              title={ink.name}
+              aria-label={ink.name}
+              aria-pressed={ink.color === color}
+              onClick={() => s.setColor(ink.color)}
+              style={{ backgroundColor: ink.color }}
+              className="size-7 rounded-full ring-offset-2 hover:ring-2 hover:ring-stone-300 aria-pressed:ring-2 aria-pressed:ring-slate-800"
+            />
+          ))}
+        </div>
         <label className="flex items-center justify-between text-xs text-stone-600">
           色
           <input
@@ -99,6 +115,11 @@ export function Inspector() {
             className="h-7 w-12 cursor-pointer"
           />
         </label>
+        <Toggle
+          label="重なりを濃くする"
+          checked={inkMode === 'translucent'}
+          onChange={(on) => s.setInkMode(on ? 'translucent' : 'flat')}
+        />
       </Section>
 
       <Section title="グリッドと背景">
@@ -134,6 +155,16 @@ export function Inspector() {
           label="罫線を表示"
           checked={grid.showRuledLines}
           onChange={(showRuledLines) => s.updateGrid({ showRuledLines })}
+        />
+        <Toggle
+          label="丸アイコンの範囲を表示"
+          checked={grid.showCircleGuide}
+          onChange={(showCircleGuide) => s.updateGrid({ showCircleGuide })}
+        />
+        <Toggle
+          label="余白の目安を表示"
+          checked={grid.showMarginGuide}
+          onChange={(showMarginGuide) => s.updateGrid({ showMarginGuide })}
         />
         <label className="flex items-center justify-between text-xs text-stone-600">
           背景

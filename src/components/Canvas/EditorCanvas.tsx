@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import { useShallow } from 'zustand/shallow';
 import { geometryFromPoints } from '../../engine/drawing';
 import { backgroundFill } from '../../engine/svgExporter';
@@ -8,9 +8,11 @@ import { selectNib, selectSymmetryCenter, useEditorStore } from '../../store/use
 import type { Point } from '../../types/document';
 import { ControlLines } from './ControlLines';
 import { GridOverlay } from './GridOverlay';
+import { GuideOverlay } from './GuideOverlay';
 import { SelectionOverlay } from './SelectionOverlay';
 import { StrokeLayer, StrokePath } from './StrokeLayer';
 import { SymmetryGuide } from './SymmetryGuide';
+import { usePanZoom } from './usePanZoom';
 import { useSelectionDrag } from './useSelectionDrag';
 
 /** 端のドットも操作しやすいように設ける、用紙の外側の余白（SVG 単位） */
@@ -27,6 +29,8 @@ export function EditorCanvas() {
   const doc = useEditorStore((s) => s.doc);
   const nib = useEditorStore(useShallow(selectNib));
   const color = useEditorStore((s) => s.color);
+  const inkMode = useEditorStore((s) => s.inkMode);
+  const view = useEditorStore((s) => s.view);
   const mode = useEditorStore((s) => s.mode);
   const symmetry = useEditorStore((s) => s.symmetry);
   const center = useEditorStore(useShallow(selectSymmetryCenter));
@@ -42,6 +46,10 @@ export function EditorCanvas() {
   const width = grid.cols * UNIT_SCALE;
   const height = grid.rows * UNIT_SCALE;
   const paper = { width, height };
+  const svgRef = useRef<SVGSVGElement>(null);
+  const pan = usePanZoom(svgRef, { x: width / 2, y: height / 2 });
+  const viewWidth = (width + MARGIN * 2) / view.zoom;
+  const viewHeight = (height + MARGIN * 2) / view.zoom;
 
   const updateHover = (next: Point) =>
     setHover((prev) => (prev && prev.x === next.x && prev.y === next.y ? prev : next));
@@ -62,9 +70,16 @@ export function EditorCanvas() {
   return (
     <svg
       data-testid="canvas"
-      viewBox={`${-MARGIN} ${-MARGIN} ${width + MARGIN * 2} ${height + MARGIN * 2}`}
-      className={`h-full w-full touch-none select-none ${selecting ? 'cursor-default' : 'cursor-crosshair'}`}
+      ref={svgRef}
+      viewBox={[
+        width / 2 + view.x - viewWidth / 2,
+        height / 2 + view.y - viewHeight / 2,
+        viewWidth,
+        viewHeight,
+      ].join(' ')}
+      className={`h-full w-full touch-none select-none ${pan.cursor ?? (selecting ? 'cursor-default' : 'cursor-crosshair')}`}
       onPointerMove={(e) => {
+        if (pan.move(e)) return;
         const point = gridPoint(e);
         const snapped = snapToGrid(point, grid);
         updateHover(snapped);
@@ -72,6 +87,7 @@ export function EditorCanvas() {
       }}
       onPointerLeave={() => setHover(null)}
       onPointerDown={(e) => {
+        if (pan.start(e)) return;
         if (e.button !== 0) return;
         const point = gridPoint(e);
         const snapped = snapToGrid(point, grid);
@@ -82,11 +98,15 @@ export function EditorCanvas() {
         } else clickPoint(snapped);
       }}
       onPointerUp={(e) => {
+        if (pan.end()) return;
         const point = gridPoint(e);
         selection.move(point, snapToGrid(point, grid));
         selection.end();
       }}
-      onPointerCancel={selection.abort}
+      onPointerCancel={() => {
+        pan.end();
+        selection.abort();
+      }}
       onDoubleClick={(e) => {
         if (selecting) selection.selectGroup(gridPoint(e));
       }}
@@ -104,18 +124,20 @@ export function EditorCanvas() {
           <path d="M0 0H20V40H40V20H0Z" fill="#e8e8e8" />
         </pattern>
       </defs>
-      <rect {...paper} fill={backgroundFill(doc.background) ?? 'url(#checker)'} />
-      <GridOverlay grid={grid} />
-      {/* 書き出し範囲と見た目を揃えるため、用紙の外にはみ出す部分は切り取る */}
+      {/* 書き出し範囲と見た目を揃えるため、用紙の外にはみ出す部分は切り取る。
+          透過インクが紙の色とも乗算されるよう、背景も同じグループに入れる */}
       <g clipPath="url(#paper-clip)">
+        <rect {...paper} fill={backgroundFill(doc.background) ?? 'url(#checker)'} />
+        <GridOverlay grid={grid} />
         <StrokeLayer strokes={strokes} unitMm={grid.unitMm} />
         {ghosts.length > 0 && (
           <g opacity={0.45}>
             {ghosts.map((copy, i) => (
-              <StrokePath key={i} stroke={{ ...copy, color }} unitMm={grid.unitMm} />
+              <StrokePath key={i} stroke={{ ...copy, color, inkMode }} unitMm={grid.unitMm} />
             ))}
           </g>
         )}
+        <GuideOverlay grid={grid} />
         <SymmetryGuide mode={symmetry.mode} center={center} grid={grid} />
       </g>
       <rect {...paper} fill="none" stroke="#c9c5b8" pointerEvents="none" />

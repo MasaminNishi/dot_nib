@@ -20,6 +20,30 @@ async function openFile(file: File) {
   }
 }
 
+function ZoomControls() {
+  const zoom = useEditorStore((s) => s.view.zoom);
+  const zoomBy = useEditorStore((s) => s.zoomBy);
+  const resetView = useEditorStore((s) => s.resetView);
+  return (
+    <div className="ml-auto flex items-center" title="ホイールで拡大・縮小、Spaceを押しながらドラッグで移動">
+      <button type="button" aria-label="縮小" onClick={() => zoomBy(1 / 1.25)} className={button}>
+        −
+      </button>
+      <button
+        type="button"
+        aria-label="表示をリセット"
+        onClick={resetView}
+        className={`${button} w-14 tabular-nums`}
+      >
+        {Math.round(zoom * 100)}%
+      </button>
+      <button type="button" aria-label="拡大" onClick={() => zoomBy(1.25)} className={button}>
+        ＋
+      </button>
+    </div>
+  );
+}
+
 export function Header({ onExport }: { onExport: () => void }) {
   const isEmpty = useEditorStore((s) => s.doc.strokes.length === 0);
   const canUndo = useEditorStore((s) => s.past.length > 0);
@@ -72,12 +96,13 @@ export function Header({ onExport }: { onExport: () => void }) {
       <button type="button" onClick={redo} disabled={!canRedo} className={button}>
         やり直す
       </button>
+      <ZoomControls />
       <button
         type="button"
         onClick={onExport}
-        className="ml-auto rounded bg-slate-800 px-3 py-1.5 text-xs text-white hover:bg-slate-700"
+        className="ml-3 rounded bg-slate-800 px-3 py-1.5 text-xs text-white hover:bg-slate-700"
       >
-        SVGを書き出す
+        書き出す
       </button>
     </header>
   );

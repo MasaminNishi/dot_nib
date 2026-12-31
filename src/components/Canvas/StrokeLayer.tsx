@@ -1,16 +1,21 @@
-import { memo } from 'react';
+import { memo, type CSSProperties } from 'react';
 import { buildStrokeShape } from '../../engine/nibStroke';
+import { INK_OPACITY } from '../../engine/svgExporter';
 import type { StrokeObject } from '../../types/document';
 
+const TRANSLUCENT: CSSProperties = { opacity: INK_OPACITY, mixBlendMode: 'multiply' };
+
 interface StrokePathProps {
-  stroke: Pick<StrokeObject, 'geometry' | 'nib' | 'color'>;
+  stroke: Pick<StrokeObject, 'geometry' | 'nib' | 'color' | 'inkMode'>;
   unitMm: number;
 }
 
 export const StrokePath = memo(function StrokePath({ stroke, unitMm }: StrokePathProps) {
   const shape = buildStrokeShape(stroke, unitMm);
+  const style = stroke.inkMode === 'translucent' ? TRANSLUCENT : undefined;
   return shape.kind === 'stroke' ? (
     <path
+      style={style}
       d={shape.d}
       fill="none"
       stroke={stroke.color}
@@ -19,7 +24,7 @@ export const StrokePath = memo(function StrokePath({ stroke, unitMm }: StrokePat
       strokeLinejoin="round"
     />
   ) : (
-    <path d={shape.d} fill={stroke.color} fillRule="nonzero" />
+    <path style={style} d={shape.d} fill={stroke.color} fillRule="nonzero" />
   );
 });
 

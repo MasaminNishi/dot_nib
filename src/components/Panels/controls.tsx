@@ -37,16 +37,18 @@ export function Segments<T>({ options, value, onChange }: SegmentsProps<T>) {
 interface ToggleProps {
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (checked: boolean) => void;
 }
 
-export function Toggle({ label, checked, onChange }: ToggleProps) {
+export function Toggle({ label, checked, disabled = false, onChange }: ToggleProps) {
   return (
-    <label className="flex items-center justify-between text-xs text-stone-600">
+    <label className="flex items-center justify-between text-xs text-stone-600 has-disabled:opacity-40">
       {label}
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
         className="size-4 accent-slate-800"
       />
@@ -55,18 +57,29 @@ export function Toggle({ label, checked, onChange }: ToggleProps) {
 }
 
 interface ActionButtonProps {
+  primary?: boolean;
   children: ReactNode;
   disabled?: boolean;
   onClick: () => void;
 }
 
-export function ActionButton({ children, disabled = false, onClick }: ActionButtonProps) {
+const ACTION_COLORS = {
+  normal: 'border-stone-300 text-stone-700 hover:bg-stone-100',
+  primary: 'border-slate-800 bg-slate-800 text-white hover:bg-slate-700',
+};
+
+export function ActionButton({
+  children,
+  primary = false,
+  disabled = false,
+  onClick,
+}: ActionButtonProps) {
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="rounded border border-stone-300 px-2 py-1 text-xs text-stone-700 hover:bg-stone-100 disabled:pointer-events-none disabled:opacity-35"
+      className={`rounded border px-2 py-1 text-xs disabled:pointer-events-none disabled:opacity-35 ${primary ? ACTION_COLORS.primary : ACTION_COLORS.normal}`}
     >
       {children}
     </button>

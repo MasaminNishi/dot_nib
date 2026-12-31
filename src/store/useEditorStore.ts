@@ -9,6 +9,7 @@ import {
   type DrawTool,
 } from '../engine/drawing';
 import { transformStrokes } from '../engine/editing';
+import { INK_PRESETS } from '../inks';
 import {
   applySymmetry,
   gridCenter,
@@ -21,6 +22,7 @@ import type {
   CMNibConfig,
   DocumentState,
   GridConfig,
+  InkMode,
   MNibConfig,
   NibConfig,
   NibType,
@@ -29,6 +31,17 @@ import type {
 } from '../types/document';
 
 export type EditorTool = 'select' | DrawTool;
+
+/** キャンバスの表示範囲。x, y は用紙の中央からのずれ（SVG 単位） */
+export interface View {
+  zoom: number;
+  x: number;
+  y: number;
+}
+
+export const DEFAULT_VIEW: View = { zoom: 1, x: 0, y: 0 };
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 16;
 
 interface EditorState {
   doc: DocumentState;
@@ -41,6 +54,7 @@ interface EditorState {
   mNib: MNibConfig;
   cmNib: CMNibConfig;
   color: string;
+  inkMode: InkMode;
 
   selecting: boolean;
   selectedIds: string[];
@@ -52,12 +66,14 @@ interface EditorState {
   symmetry: SymmetrySettings;
   /** 次のクリックを対称の中心として扱う */
   pickingCenter: boolean;
+  view: View;
 
   /** ニブと色の変更は、選択中のストロークがあればそれに、なければこれから描く線に適用する */
   setNibType: (type: NibType) => void;
   updateMNib: (patch: Partial<Omit<MNibConfig, 'type'>>) => void;
   updateCMNib: (patch: Partial<Omit<CMNibConfig, 'type'>>) => void;
   setColor: (color: string) => void;
+  setInkMode: (inkMode: InkMode) => void;
 
   setTool: (tool: EditorTool) => void;
   setArcMode: (arcMode: ArcMode) => void;
@@ -67,6 +83,11 @@ interface EditorState {
   setPickingCenter: (picking: boolean) => void;
   updateGrid: (patch: Partial<GridConfig>) => void;
   setBackground: (patch: Partial<BackgroundConfig>) => void;
+
+  /** 指定した点（用紙の中央からのずれ）を画面上で動かさずに拡大・縮小する */
+  zoomBy: (factor: number, anchor?: Point) => void;
+  panBy: (delta: Point) => void;
+  resetView: () => void;
 
   /** スナップ済みの点をクリックしたときの処理 */
   clickPoint: (point: Point) => void;
@@ -137,7 +158,8 @@ export const useEditorStore = create<EditorState>()((set) => ({
   nibType: 'CM',
   mNib: { type: 'M', widthMm: 0.55 },
   cmNib: { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 45 },
-  color: '#1f2a44',
+  color: INK_PRESETS[0].color,
+  inkMode: 'flat',
 
   selecting: false,
   selectedIds: [],
@@ -146,6 +168,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
   pendingPoints: [],
   symmetry: { mode: 'none', center: null, transformNibAngle: true },
   pickingCenter: false,
+  view: DEFAULT_VIEW,
 
   setNibType: (type) =>
     set((s) => {
@@ -180,6 +203,13 @@ export const useEditorStore = create<EditorState>()((set) => ({
         : editSelected(s, (stroke) => ({ ...stroke, color }), 'color'),
     ),
 
+  setInkMode: (inkMode) =>
+    set((s) =>
+      s.selectedIds.length === 0
+        ? { inkMode }
+        : editSelected(s, (stroke) => ({ ...stroke, inkMode })),
+    ),
+
   setTool: (tool) =>
     set((s) => ({
       selecting: tool === 'select',
@@ -197,6 +227,17 @@ export const useEditorStore = create<EditorState>()((set) => ({
     set((s) => ({ doc: { ...s.doc, grid: { ...s.doc.grid, ...patch } } })),
   setBackground: (patch) =>
     set((s) => ({ doc: { ...s.doc, background: { ...s.doc.background, ...patch } } })),
+
+  zoomBy: (factor, anchor) =>
+    set(({ view }) => {
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.zoom * factor));
+      const ratio = view.zoom / zoom;
+      const { x, y } = anchor ?? view;
+      return { view: { zoom, x: x + (view.x - x) * ratio, y: y + (view.y - y) * ratio } };
+    }),
+  panBy: (delta) =>
+    set(({ view }) => ({ view: { ...view, x: view.x + delta.x, y: view.y + delta.y } })),
+  resetView: () => set({ view: DEFAULT_VIEW }),
 
   clickPoint: (point) =>
     set((s) => {
@@ -222,6 +263,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
         id: crypto.randomUUID(),
         ...copy,
         color: s.color,
+        inkMode: s.inkMode,
         ...group,
       }));
       return {
@@ -300,6 +342,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
       pendingPoints: [],
       pickingCenter: false,
       symmetry: { ...s.symmetry, center: null },
+      view: DEFAULT_VIEW,
     })),
   undo: () =>
     set((s) => {

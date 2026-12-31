@@ -16,11 +16,11 @@ export function NibPreview({ nib, color, unitMm }: { nib: NibConfig; color: stri
   return (
     <div className="flex h-20 items-center gap-3 rounded-md border border-stone-200 bg-[#FAF9F5] p-2">
       <svg viewBox="-12 -12 24 24" className="h-full shrink-0" role="img" aria-label="ペン先の形">
-        <StrokePath stroke={{ geometry: DOT, nib, color }} unitMm={unitMm} />
+        <StrokePath stroke={{ geometry: DOT, nib, color, inkMode: 'flat' }} unitMm={unitMm} />
       </svg>
       <svg viewBox="-12 -47 304 94" className="h-full min-w-0 flex-1" role="img" aria-label="試し書き">
         {SAMPLES.map((geometry, i) => (
-          <StrokePath key={i} stroke={{ geometry, nib, color }} unitMm={unitMm} />
+          <StrokePath key={i} stroke={{ geometry, nib, color, inkMode: 'flat' }} unitMm={unitMm} />
         ))}
       </svg>
     </div>

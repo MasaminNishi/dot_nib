@@ -28,6 +28,7 @@ function run(event: KeyboardEvent): boolean {
 
   if (event.ctrlKey || event.metaKey) {
     if (key === 'z') (event.shiftKey ? store.redo : store.undo)();
+    else if (key === '0') store.resetView();
     else if (key === 'd' && store.selectedIds.length > 0) store.duplicateSelected();
     else return false;
     return true;
@@ -43,7 +44,7 @@ function run(event: KeyboardEvent): boolean {
   const arrow = ARROWS[key];
   if (tool) store.setTool(tool);
   else if (arrow && store.selectedIds.length > 0) store.moveSelected(arrow);
-  else if (key === ' ' && store.pendingPoints.length > 0) store.flipArc();
+  else if (key === ' ' && store.pendingPoints.length > 0 && !event.repeat) store.flipArc();
   else if ((key === 'delete' || key === 'backspace') && store.selectedIds.length > 0)
     store.deleteSelected();
   else if (key === '1') store.setNibType('M');
