@@ -16,16 +16,21 @@ const PANEL = `(() => {
   };
 })()`;
 
+const NIBS = `[...document.querySelectorAll('aside button')]
+  .filter((b) => b.textContent.endsWith('ニブ'))
+  .map((b) => b.textContent + ':' + b.getAttribute('aria-pressed'))`;
+
 export default async function widthMode(page) {
   const sliders = ['太幅', '細幅'];
   const modes = ['変化する', '常に太い', '常に細い'];
   const angles = ['-45°', '0°', '45°', '90°'];
   page.expect('変化する: 角度を選べる', await page.evaluate(PANEL), {
-    sliders, buttons: [...modes, ...angles], selected: ['変化する', '45°'],
+    sliders, buttons: [...modes, ...angles], selected: ['変化する', '-45°'],
   });
-  await page.click('-45°');
-  page.expect('-45° を選択', (await page.evaluate(PANEL)).selected, ['変化する', '-45°']);
+  page.expect('CM ニブが左で、初期値', await page.evaluate(NIBS), ['CMニブ:true', 'Mニブ:false']);
   await page.screenshot('nib-panel');
+  await page.click('45°');
+  page.expect('45° を選択', (await page.evaluate(PANEL)).selected, ['変化する', '45°']);
   for (const mode of ['常に太い', '常に細い']) {
     await page.click(mode);
     page.expect(`${mode}: バーは 2 本のまま`, await page.evaluate(PANEL), {
