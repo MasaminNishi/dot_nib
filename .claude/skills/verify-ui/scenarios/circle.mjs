@@ -23,6 +23,22 @@ export default async function circle(page) {
   await page.dragDot(4, 4, 5, 5);
   page.expect('中心で移動', (await paths())[0].startsWith('M560 350A210 210'), true);
 
+  // 1/4 スナップの最小の円
+  await page.click('新規');
+  await page.click('1/4');
+  await page.key('o');
+  await draw([4, 4], [4.27, 4.02]);
+  page.expect('1/4 マスの円', await paths(), ['M297.5 280A17.5 17.5 0 0 1 262.5 280A17.5 17.5 0 0 1 297.5 280Z']);
+  await page.key('1');
+  await page.click('常に太い');
+  await draw([4, 6], [4.25, 6]);
+  await page.click('変化する');
+  await draw([6, 6], [6.25, 6]);
+  await draw([6, 4], [6.5, 4]);
+  await page.hoverDot(0, 16);
+  await page.screenshot('circle-small');
+  await page.click('1マス');
+
   await page.click('新規');
   await page.key('1');
   await page.evaluate(`(() => {

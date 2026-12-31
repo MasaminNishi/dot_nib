@@ -36,7 +36,7 @@ export default async function phase1(page) {
   // 半マススナップとゴースト表示、Esc でキャンセル
   await page.click('1本ずつ');
   await page.key('1');
-  await page.click('半マスにもスナップ');
+  await page.click('1/2');
   await page.clickDot(0.5, 15.5);
   await page.hoverDot(5.5, 13);
   page.expect('ゴースト表示', await page.evaluate(STROKES), 12);
