@@ -45,7 +45,7 @@ export default async function phase1(page) {
   await page.key('Escape');
   page.expect('Esc でキャンセル', await page.evaluate(`document.querySelectorAll('g[opacity] path').length`), 0);
 
-  await page.click('SVGを書き出す');
+  await page.click('書き出す');
   const svg = await page.evaluate(EXPORTED);
   page.expect('viewBox', svg.match(/viewBox="[^"]*"/)?.[0], 'viewBox="0 0 1120 1120"');
   page.expect('path は 12 個', svg.match(/<path /g)?.length, 12);
@@ -65,7 +65,7 @@ export default async function phase1(page) {
   const file = join(page.outDir, 'dotnib.svg');
   await rm(file, { force: true });
   await page.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: page.outDir });
-  await page.click('ダウンロード');
+  await page.click('SVGを保存');
   let downloaded = null;
   for (let i = 0; i < 40 && downloaded === null; i++) {
     await new Promise((ok) => setTimeout(ok, 50));
