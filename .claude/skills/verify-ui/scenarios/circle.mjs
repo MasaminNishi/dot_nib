@@ -35,6 +35,13 @@ export default async function circle(page) {
   await page.click('変化する');
   await draw([6, 6], [6.25, 6]);
   await draw([6, 4], [6.5, 4]);
+  await draw([8, 4], [8.75, 4]);
+  await draw([10, 4], [11, 4]);
+  // 太さが変化する円に線をつなぐ
+  await draw([6, 11], [8, 11]);
+  await page.key('l');
+  for (const [from, to] of [[[8, 11], [10, 11]], [[6, 13], [6, 15]], [[4, 11], [2, 9]], [[6, 9], [8, 7]]])
+    await draw(from, to);
   await page.hoverDot(0, 16);
   await page.screenshot('circle-small');
   await page.click('1マス');
