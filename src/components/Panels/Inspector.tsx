@@ -122,7 +122,7 @@ export function Inspector() {
               aria-pressed={ink.color === color}
               onClick={() => s.setColor(ink.color)}
               style={{ backgroundColor: ink.color }}
-              className="size-7 rounded-full ring-offset-2 hover:ring-2 hover:ring-stone-300 aria-pressed:ring-2 aria-pressed:ring-slate-800"
+              className="size-5.5 rounded-full ring-offset-2 hover:ring-2 hover:ring-stone-300 aria-pressed:ring-2 aria-pressed:ring-slate-800"
             />
           ))}
         </div>
