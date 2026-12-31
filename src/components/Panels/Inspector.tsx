@@ -8,7 +8,11 @@ import { SelectionActions } from './SelectionActions';
 import { SymmetryOptions } from './SymmetryOptions';
 import { Section, Segments, Toggle } from './controls';
 
-const ANGLE_PRESETS = [0, 30, 45, 90].map((value) => ({ value, label: `${value}°` }));
+/** ニブ角は 0° 以上 180° 未満で保持する。ペン先は 180° 回すと同じ形なので、-45° は 135° にあたる */
+const ANGLE_PRESETS = [-45, 0, 45, 90].map((degrees) => ({
+  value: (degrees + 180) % 180,
+  label: `${degrees}°`,
+}));
 const GRID_SIZES = [8, 12, 16, 24, 32];
 const WIDTH_MODES: { value: WidthMode; label: string }[] = [
   { value: 'angled', label: '変化する' },
@@ -75,36 +79,29 @@ export function Inspector() {
           />
         ) : (
           <>
-            <Segments
-              options={WIDTH_MODES}
-              value={nib.widthMode}
-              onChange={(widthMode) => s.updateCMNib({ widthMode })}
+            <Slider
+              label="太幅" unit="mm" min={0.2} max={5} step={0.1}
+              value={nib.widthMm} onChange={(widthMm) => s.updateCMNib({ widthMm })}
             />
-            {nib.widthMode !== 'thin' && (
-              <Slider
-                label="幅" unit="mm" min={0.2} max={5} step={0.1}
-                value={nib.widthMm} onChange={(widthMm) => s.updateCMNib({ widthMm })}
+            <Slider
+              label="細幅" unit="mm" min={0.02} max={1} step={0.02}
+              value={nib.thicknessMm} onChange={(thicknessMm) => s.updateCMNib({ thicknessMm })}
+            />
+            <div role="group" aria-label="角度" className="flex flex-col gap-1 text-xs text-stone-600">
+              角度
+              <Segments
+                options={WIDTH_MODES}
+                value={nib.widthMode}
+                onChange={(widthMode) => s.updateCMNib({ widthMode })}
               />
-            )}
-            {nib.widthMode !== 'thick' && (
-              <Slider
-                label="厚み" unit="mm" min={0.02} max={1} step={0.02}
-                value={nib.thicknessMm} onChange={(thicknessMm) => s.updateCMNib({ thicknessMm })}
-              />
-            )}
-            {nib.widthMode === 'angled' && (
-              <>
-                <Slider
-                  label="角度" unit="°" min={0} max={180} step={1}
-                  value={nib.angleDeg} onChange={(angleDeg) => s.updateCMNib({ angleDeg })}
-                />
+              {nib.widthMode === 'angled' && (
                 <Segments
                   options={ANGLE_PRESETS}
-                  value={nib.angleDeg}
+                  value={nib.angleDeg % 180}
                   onChange={(angleDeg) => s.updateCMNib({ angleDeg })}
                 />
-              </>
-            )}
+              )}
+            </div>
           </>
         )}
       </Section>
