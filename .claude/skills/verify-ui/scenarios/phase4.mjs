@@ -45,7 +45,7 @@ export default async function phase4(page) {
   await page.key('1');
   await page.click('8回万華鏡対称');
   await page.click('重なりを濃くする');
-  await page.click('紺碧');
+  await page.click('青');
   await page.evaluate(`(() => {
     const slider = [...document.querySelectorAll('label')].find((l) => l.textContent.startsWith('太幅')).querySelector('input');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(slider, 3);
@@ -53,7 +53,7 @@ export default async function phase4(page) {
   })()`);
   await page.key('q');
   await draw([8, 8], [8, 3], [13, 4]);
-  await page.click('紅葉');
+  await page.click('赤');
   await page.key('a');
   await page.click('半円');
   await draw([5, 5], [11, 5]);

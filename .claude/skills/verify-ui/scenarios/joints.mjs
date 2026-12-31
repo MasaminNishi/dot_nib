@@ -35,10 +35,10 @@ export default async function joints(page) {
   await draw([1, 12], [4, 12], [3, 14]);
 
   // 重なりを濃くするインクでも、角は濃くならない
-  await page.click('紺碧');
+  await page.click('青');
   await page.click('重なりを濃くする');
   await polyline([7, 10], [9, 12], [7, 14], [5, 12], [7, 10]);
-  await page.click('紅葉');
+  await page.click('赤');
 
   // 「変化する」でニブ角が変わる線どうし
   await page.click('重なりを濃くする');
