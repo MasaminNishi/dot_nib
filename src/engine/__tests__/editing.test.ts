@@ -22,6 +22,10 @@ const stroke = (id: string, geometry: GeometryData, nib: NibConfig = cm): Stroke
   id, geometry, nib, color: '#000000', inkMode: 'flat',
 });
 const center = pt(8, 8);
+const endsOf = ({ geometry }: StrokeObject): { p0: Point; p1: Point } => {
+  if (geometry.kind === 'circle') throw new Error('円には端がない');
+  return geometry;
+};
 
 describe('変換', () => {
   it('円弧を反転しても、弧全体が元の弧の鏡像になる', () => {
@@ -73,6 +77,35 @@ describe('applySymmetry', () => {
   });
 });
 
+describe('円', () => {
+  const circle: GeometryData = { kind: 'circle', center: pt(8, 4), rim: pt(10, 5) };
+
+  it('対称の軸や中心に重なる円は複製しない', () => {
+    const count = (geometry: GeometryData, mode: SymmetryMode) =>
+      applySymmetry(
+        { geometry, nib: { ...cm, widthMode: 'thick' } },
+        { mode, center: null, transformNibAngle: true },
+        center,
+      ).length;
+    expect(count(circle, 'mirror-x')).toBe(1);
+    expect(count(circle, 'kaleidoscope-8')).toBe(4);
+    expect(count({ kind: 'circle', center, rim: pt(9, 10) }, 'kaleidoscope-8')).toBe(1);
+  });
+
+  it('中心を動かすと移動し、円周上の点を動かすと半径が変わる', () => {
+    expect(moveHandle(circle, 'center', pt(3, 3))).toEqual({
+      kind: 'circle', center: pt(3, 3), rim: pt(5, 4),
+    });
+    expect(moveHandle(circle, 'rim', pt(8, 1))).toEqual({ ...circle, rim: pt(8, 1) });
+    expect(moveHandle(circle, 'rim', pt(8, 4))).toBe(circle);
+  });
+
+  it('保存して読み込める', () => {
+    const doc = { ...createDocument(), strokes: [stroke('c', circle)] };
+    expect(parseDocument(serializeDocument(doc))).toEqual(doc);
+  });
+});
+
 describe('編集', () => {
   it('円弧の端点を動かしても弧の角度を保つ', () => {
     expect(moveHandle(arc, 'p1', pt(5, 5))).toMatchObject({ p1: pt(5, 5), radiusGrid: 4, sweep: true });
@@ -104,10 +137,10 @@ describe('編集', () => {
     let rotated = original;
     for (let i = 0; i < 4; i++) {
       rotated = transformStrokes(rotated, ROTATE_90, true);
-      const { p0, p1 } = rotated[0]!.geometry;
+      const { p0, p1 } = endsOf(rotated[0]!);
       for (const v of [p0.x, p0.y, p1.x, p1.y]) expect(Number.isInteger(v)).toBe(true);
     }
-    const { p0, p1 } = rotated[0]!.geometry;
+    const { p0, p1 } = endsOf(rotated[0]!);
     expect([p1.x - p0.x, p1.y - p0.y]).toEqual([3, 2]);
     expect(rotated[0]!.nib).toEqual(cm);
   });

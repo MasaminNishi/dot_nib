@@ -20,6 +20,8 @@ const CURVES: Record<string, GeometryData> = {
   四分円: quarter,
   半円: { ...quarter, p1: pt(2, 0), sweep: false },
   優弧: { ...quarter, largeArc: true },
+  円: { kind: 'circle', center: pt(1, 1), rim: pt(2, 1) },
+  斜めに半径を取った円: { kind: 'circle', center: pt(1, 1), rim: pt(1.5, 1.5) },
   小さな半円: { ...quarter, p1: pt(0.5, 0), radiusGrid: 0.25 },
 };
 
@@ -114,6 +116,18 @@ describe('CM ニブの曲線掃引', () => {
     }
   });
 
+  it('太さ一定の円は、継ぎ目がはみ出さない円環になる', () => {
+    const nib: CMNibConfig = {
+      type: 'CM', widthMm: 3, thicknessMm: 0.4, angleDeg: 30, widthMode: 'thick',
+    };
+    const geometry = CURVES['円']!;
+    const { d } = buildStrokeShape({ geometry, nib }, 7, { outline: true });
+    for (const p of parsePolygon(d)) {
+      // 継ぎ目の点は塗りの内側に隠れてよいが、円環の外に出てはいけない
+      expect(Math.abs(distance(p, pt(70, 70)) - 70)).toBeLessThan(15.1);
+    }
+  });
+
   it('描画範囲は輪郭の外接矩形と一致する', () => {
     for (const geometry of Object.values(CURVES)) {
       const nib: CMNibConfig = { type: 'CM', widthMm: 3, thicknessMm: 0.4, angleDeg: 30, widthMode: 'angled' };
@@ -153,6 +167,7 @@ describe('M ニブの曲線', () => {
     [CURVES['二次ベジェ']!, 'M0 0Q70 140 140 0'],
     [CURVES['S字']!, 'M0 0C140 0 0 140 140 140'],
     [quarter, 'M0 0A70 70 0 0 1 70 70'],
+    [CURVES['円']!, 'M140 70A70 70 0 0 1 0 70A70 70 0 0 1 140 70Z'],
   ])('SVG の曲線コマンドで出力する', (geometry, d) => {
     expect(buildStrokeShape({ geometry, nib: { type: 'M', widthMm: 0.55 } }, 7).d).toBe(d);
   });

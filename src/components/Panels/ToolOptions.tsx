@@ -16,6 +16,8 @@ function hint({ tool, arcMode }: DrawMode, continuous: boolean): string {
   switch (tool) {
     case 'line':
       return continuous ? '点を順にクリック。Escか右クリックで終了' : '始点 → 終点';
+    case 'circle':
+      return '中心 → 円周上の点';
     case 'arc':
       return arcMode === 'three-point' ? '始点 → 終点 → 通過点' : '始点 → 終点。Spaceで膨らみを反転';
     case 'quad':

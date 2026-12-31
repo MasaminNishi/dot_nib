@@ -72,6 +72,15 @@ export function arcCenter({ p0, p1, radiusGrid, largeArc, sweep }: ArcGeometry):
 
 /** パラメータ t ∈ [0, 1] から点（グリッド単位）を求める関数を返す */
 export function curveEvaluator(geometry: GeometryData): (t: number) => Point {
+  if (geometry.kind === 'circle') {
+    const { center, rim } = geometry;
+    const radius = distance(center, rim);
+    const start = Math.atan2(rim.y - center.y, rim.x - center.x);
+    return (t) => ({
+      x: center.x + radius * Math.cos(start + Math.PI * 2 * t),
+      y: center.y + radius * Math.sin(start + Math.PI * 2 * t),
+    });
+  }
   const { p0, p1 } = geometry;
   switch (geometry.kind) {
     case 'line':

@@ -53,6 +53,7 @@ function unit(from: Point, to: Point): Point {
 }
 
 interface FlatPath {
+  isClosed: boolean;
   points: Point[];
   left: number;
   top: number;
@@ -69,6 +70,7 @@ function flatPath(geometry: GeometryData): FlatPath {
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const path = {
+    isClosed: geometry.kind === 'circle',
     points,
     left: Math.min(...xs),
     top: Math.min(...ys),
@@ -110,7 +112,13 @@ function pathsThrough(p: Point, path: FlatPath): Point[][] {
   )
     return [];
   const { points } = path;
-  if (distance(p, points[0]!) < 1 || distance(p, points.at(-1)!) < 1) return [];
+  // 円では、点列の始まりと終わりが重なる位置も途中とみなす
+  if (path.isClosed && distance(p, points[0]!) < 0.2)
+    return [
+      [p, ...points.slice(1, -1)],
+      [p, ...points.slice(1, -1).reverse()],
+    ];
+  if (!path.isClosed && (distance(p, points[0]!) < 1 || distance(p, points.at(-1)!) < 1)) return [];
   const index = points.findIndex(
     (a, i) => i + 1 < points.length && distanceToSegment(p, a, points[i + 1]!) <= tolerance,
   );
@@ -259,6 +267,7 @@ export function resolveJoints(strokes: readonly JointStroke[], unitMm: number): 
   const groups = new Map<string, Arm[]>();
   strokes.forEach((stroke, i) => {
     if (stroke.nib.type !== 'CM') return; // M ニブの端は丸いので、そのままで滑らかにつながる
+    if (stroke.geometry.kind === 'circle') return; // 端がない
     const { points } = flatPath(stroke.geometry);
     if (points.length < 2) return;
     for (const end of ['start', 'finish'] as const) {

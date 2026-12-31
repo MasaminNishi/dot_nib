@@ -4,6 +4,7 @@ import type { Point } from './types/document';
 const TOOL_KEYS: Partial<Record<string, EditorTool>> = {
   v: 'select',
   l: 'line',
+  o: 'circle',
   a: 'arc',
   q: 'quad',
   c: 'cubic',

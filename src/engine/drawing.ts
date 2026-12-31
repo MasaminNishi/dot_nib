@@ -1,7 +1,7 @@
 import type { GeometryData, Point } from '../types/document';
 import { cross, distance } from './geometry';
 
-export type DrawTool = 'line' | 'arc' | 'quad' | 'cubic';
+export type DrawTool = 'line' | 'circle' | 'arc' | 'quad' | 'cubic';
 /** quarter: 四分円, semi: 半円, three-point: 通過点を指定 */
 export type ArcMode = 'quarter' | 'semi' | 'three-point';
 
@@ -16,6 +16,7 @@ export interface DrawMode {
 export function requiredPoints({ tool, arcMode }: DrawMode): number {
   switch (tool) {
     case 'line':
+    case 'circle':
       return 2;
     case 'arc':
       return arcMode === 'three-point' ? 3 : 2;
@@ -51,6 +52,8 @@ export function arcThrough(p0: Point, p1: Point, through: Point): GeometryData {
 export function geometryFromPoints(mode: DrawMode, points: readonly Point[]): GeometryData | null {
   const [p0, p1, p2, p3] = points;
   if (!p0 || !p1) return null;
+  if (mode.tool === 'circle')
+    return distance(p0, p1) > 0 ? { kind: 'circle', center: p0, rim: p1 } : null;
   if (mode.tool === 'arc' && mode.arcMode !== 'three-point' && distance(p0, p1) > 0) {
     return {
       kind: 'arc',

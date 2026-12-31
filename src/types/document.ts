@@ -35,6 +35,8 @@ export type GeometryData =
   | { kind: 'line'; p0: Point; p1: Point }
   | { kind: 'quad'; p0: Point; p1: Point; cp: Point }
   | { kind: 'cubic'; p0: Point; p1: Point; cp1: Point; cp2: Point }
+  /** rim は円周上の点。中心との距離が半径になる */
+  | { kind: 'circle'; center: Point; rim: Point }
   | {
       kind: 'arc';
       p0: Point;

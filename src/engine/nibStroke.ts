@@ -1,5 +1,5 @@
 import type { CMNibConfig, GeometryData, NibConfig, Point } from '../types/document';
-import { convexHull, cross, flattenGeometry, simplifyPolyline } from './geometry';
+import { convexHull, cross, distance, flattenGeometry, simplifyPolyline } from './geometry';
 import { formatNumber, formatPoint, mmToSvg, toSvgPoint, UNIT_SCALE } from './units';
 
 /** 描画に必要な <path> の属性。エディタ表示と SVG 出力の両方がこれを使う。 */
@@ -178,9 +178,10 @@ const hasEnds = (ends: StrokeEnds | undefined): boolean =>
   ends?.start !== undefined || ends?.finish !== undefined;
 
 function sweepPath(geometry: GeometryData): Point[] {
+  if (geometry.kind !== 'line') return flattenGeometry(geometry);
   const { p0, p1 } = geometry;
-  const isSegment = geometry.kind === 'line' && (p0.x !== p1.x || p0.y !== p1.y);
-  return isSegment ? [toSvgPoint(p0), toSvgPoint(p1)] : flattenGeometry(geometry);
+  const isDot = p0.x === p1.x && p0.y === p1.y;
+  return isDot ? [toSvgPoint(p0)] : [toSvgPoint(p0), toSvgPoint(p1)];
 }
 
 /** 進行方向 direction（単位ベクトル）に対する、中心線から縁までの距離（SVG 単位） */
@@ -207,7 +208,8 @@ function sweepGeometry(
   }
   const width = mmToSvg(constantMm ?? nib.widthMm, unitMm);
   const path = sweepPath(geometry);
-  const isSquare = nib.type === 'CM';
+  // 円には端がないので、角形に延ばさず一周をそのままつなぐ
+  const isSquare = nib.type === 'CM' && geometry.kind !== 'circle';
   if (isSquare && path.length === 1) return squareAt(path[0]!, width / 2);
   return sweepPolyline(path, roundNib(width / 2), isSquare ? width / 2 : undefined, ends);
 }
@@ -215,6 +217,13 @@ function sweepGeometry(
 /** 中心パスを SVG のパスコマンドで表す */
 export function centerPath(geometry: GeometryData, decimals?: number): string {
   const at = (p: Point) => formatPoint(toSvgPoint(p), decimals);
+  if (geometry.kind === 'circle') {
+    const { center, rim } = geometry;
+    const opposite = { x: center.x * 2 - rim.x, y: center.y * 2 - rim.y };
+    const r = formatNumber(distance(center, rim) * UNIT_SCALE, decimals);
+    const half = `A${r} ${r} 0 0 1 `;
+    return `M${at(rim)}${half}${at(opposite)}${half}${at(rim)}Z`;
+  }
   const start = `M${at(geometry.p0)}`;
   const end = at(geometry.p1);
   switch (geometry.kind) {

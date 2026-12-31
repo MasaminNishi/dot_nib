@@ -162,6 +162,24 @@ describe('組み合わせ', () => {
     }
   });
 
+  it('円周に当たる線は、円の反対側へ飛び出さない', () => {
+    // 円周上の点が、円を描き始めた点と同じ場合と違う場合
+    for (const rim of [CENTER, pt(5, 9)]) {
+      const circle: JointStroke = {
+        geometry: { kind: 'circle', center: pt(5, 7), rim },
+        nib: nib(),
+        inkMode: 'flat',
+      };
+      for (const angle of [-90, -45, -150]) {
+        const strokes = [circle, ray(angle)];
+        expect(resolveJoints(strokes, 7).map((j) => Object.keys(j))).toEqual([[], ['start']]);
+        const [, shape] = polygons(strokes);
+        const nearest = Math.min(...shape!.map((p) => Math.hypot(p.x, p.y - 140)));
+        expect(nearest).toBeGreaterThanOrEqual(140 - H);
+      }
+    }
+  });
+
   it('太さが違っても、角の先で縁が揃う', () => {
     const shapes = polygons([ray(0), ray(90, nib({ widthMode: 'thin' }))]);
     const all = shapes.flat();

@@ -81,6 +81,7 @@ function point(value: unknown, path: string): Point {
 function geometry(value: unknown, path: string): GeometryData {
   const o = object(value, path);
   const at = (key: string) => point(o[key], `${path}.${key}`);
+  if (o.kind === 'circle') return { kind: 'circle', center: at('center'), rim: at('rim') };
   const ends = { p0: at('p0'), p1: at('p1') };
   switch (o.kind) {
     case 'line':

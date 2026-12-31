@@ -4,6 +4,7 @@ import { useEditorStore, type EditorTool } from '../../store/useEditorStore';
 const TOOLS: { tool: EditorTool; label: string; shortcut: string; icon: string }[] = [
   { tool: 'select', label: '選択', shortcut: 'V', icon: 'M6 3L18 13H12L9 20Z' },
   { tool: 'line', label: '直線', shortcut: 'L', icon: 'M4 20L20 4' },
+  { tool: 'circle', label: '円', shortcut: 'O', icon: 'M4 12A8 8 0 0 1 20 12A8 8 0 0 1 4 12Z' },
   { tool: 'arc', label: '円弧', shortcut: 'A', icon: 'M4 20A16 16 0 0 1 20 4' },
   { tool: 'quad', label: '2次曲線', shortcut: 'Q', icon: 'M3 18Q12 -6 21 18' },
   { tool: 'cubic', label: '3次曲線', shortcut: 'C', icon: 'M3 18C14 18 10 6 21 6' },

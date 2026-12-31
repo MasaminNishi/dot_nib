@@ -6,11 +6,12 @@ import {
   ROTATE_90,
   transformGeometry,
   transformNib,
+  translateGeometry,
   type Matrix,
 } from './transform';
 import { mmToSvg, toSvgPoint } from './units';
 
-export type HandleKey = 'p0' | 'p1' | 'cp' | 'cp1' | 'cp2' | 'through';
+export type HandleKey = 'p0' | 'p1' | 'cp' | 'cp1' | 'cp2' | 'through' | 'center' | 'rim';
 
 export interface Handle {
   key: HandleKey;
@@ -19,6 +20,11 @@ export interface Handle {
 
 /** ドラッグで編集できる点。円弧は弧の中央を通過点ハンドルとして持つ。 */
 export function geometryHandles(geometry: GeometryData): Handle[] {
+  if (geometry.kind === 'circle')
+    return [
+      { key: 'center', point: geometry.center },
+      { key: 'rim', point: geometry.rim },
+    ];
   const ends: Handle[] = [
     { key: 'p0', point: geometry.p0 },
     { key: 'p1', point: geometry.p1 },
@@ -37,6 +43,13 @@ export function geometryHandles(geometry: GeometryData): Handle[] {
 
 /** ハンドルを移動した形。形が定まらない位置なら元のまま返す。 */
 export function moveHandle(geometry: GeometryData, key: HandleKey, point: Point): GeometryData {
+  if (geometry.kind === 'circle') {
+    const { center } = geometry;
+    // 中心は円ごと動かし、円周上の点は半径を変える
+    if (key === 'center')
+      return translateGeometry(geometry, { x: point.x - center.x, y: point.y - center.y });
+    return distance(center, point) === 0 ? geometry : { ...geometry, rim: point };
+  }
   if (geometry.kind !== 'arc') return { ...geometry, [key]: point };
   if (key === 'through') {
     const arc = arcThrough(geometry.p0, geometry.p1, point);
@@ -91,7 +104,7 @@ export function strokesInRect(
 function pivot(strokes: readonly StrokeObject[], matrix: Matrix): Point {
   const points = strokes.flatMap(({ geometry }) =>
     geometryHandles(geometry)
-      .filter(({ key }) => key !== 'through')
+      .filter(({ key }) => key !== 'through' && key !== 'rim')
       .map(({ point }) => point),
   );
   const xs = points.map((p) => p.x);

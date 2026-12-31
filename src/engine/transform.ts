@@ -1,4 +1,5 @@
 import type { GeometryData, GridConfig, NibConfig, Point } from '../types/document';
+import { distance } from './geometry';
 
 /** グリッドを保つ直交変換（90° 単位の回転と反転）の行列 [[a, b], [c, d]] */
 export interface Matrix {
@@ -53,6 +54,8 @@ export const gridCenter = (grid: Pick<GridConfig, 'cols' | 'rows'>): Point => ({
 
 /** 中心パスを定義する全ての点に関数を適用する */
 export function mapPoints(geometry: GeometryData, f: (p: Point) => Point): GeometryData {
+  if (geometry.kind === 'circle')
+    return { ...geometry, center: f(geometry.center), rim: f(geometry.rim) };
   const ends = { p0: f(geometry.p0), p1: f(geometry.p1) };
   switch (geometry.kind) {
     case 'line':
@@ -89,6 +92,7 @@ export function transformNib(nib: NibConfig, m: Matrix): NibConfig {
 }
 
 function reverseGeometry(geometry: GeometryData): GeometryData {
+  if (geometry.kind === 'circle') return geometry;
   const ends = { p0: geometry.p1, p1: geometry.p0 };
   switch (geometry.kind) {
     case 'line':
@@ -106,8 +110,17 @@ interface Styled {
   nib: NibConfig;
 }
 
+/** 円周上のどの点で半径を決めても同じ円なので、rim の向きを揃える */
+function normalizeCircle(geometry: GeometryData): GeometryData {
+  if (geometry.kind !== 'circle') return geometry;
+  const { center, rim } = geometry;
+  const radius = Number(distance(center, rim).toFixed(6));
+  return { ...geometry, rim: { x: center.x + radius, y: center.y } };
+}
+
 /** 描く向きを無視して、同じ見た目になるストロークに同じ値を返す */
-const shapeKey = ({ geometry, nib }: Styled): string => {
+const shapeKey = ({ geometry: original, nib }: Styled): string => {
+  const geometry = normalizeCircle(original);
   const keys = [JSON.stringify(geometry), JSON.stringify(reverseGeometry(geometry))].sort();
   // 太さが一定のニブでは、角度が違っても見た目は同じ
   const ignoresAngle = nib.type === 'CM' && nib.widthMode !== 'angled';
