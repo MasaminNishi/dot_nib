@@ -33,3 +33,42 @@ export function Segments<T>({ options, value, onChange }: SegmentsProps<T>) {
     </div>
   );
 }
+
+interface ToggleProps {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+export function Toggle({ label, checked, onChange }: ToggleProps) {
+  return (
+    <label className="flex items-center justify-between text-xs text-stone-600">
+      {label}
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="size-4 accent-slate-800"
+      />
+    </label>
+  );
+}
+
+interface ActionButtonProps {
+  children: ReactNode;
+  disabled?: boolean;
+  onClick: () => void;
+}
+
+export function ActionButton({ children, disabled = false, onClick }: ActionButtonProps) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="rounded border border-stone-300 px-2 py-1 text-xs text-stone-700 hover:bg-stone-100 disabled:pointer-events-none disabled:opacity-35"
+    >
+      {children}
+    </button>
+  );
+}

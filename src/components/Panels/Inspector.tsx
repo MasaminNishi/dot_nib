@@ -1,9 +1,11 @@
 import { useShallow } from 'zustand/shallow';
-import { selectNib, useEditorStore } from '../../store/useEditorStore';
+import { selectNib, selectSelected, useEditorStore } from '../../store/useEditorStore';
 import type { BackgroundConfig, NibType } from '../../types/document';
 import { NibPreview } from './NibPreview';
 import { ToolOptions } from './ToolOptions';
-import { Section, Segments } from './controls';
+import { SelectionActions } from './SelectionActions';
+import { SymmetryOptions } from './SymmetryOptions';
+import { Section, Segments, Toggle } from './controls';
 
 const ANGLE_PRESETS = [0, 30, 45, 90].map((value) => ({ value, label: `${value}°` }));
 const GRID_SIZES = [8, 12, 16, 24, 32];
@@ -43,31 +45,22 @@ function Slider({ label, value, unit, onChange, ...range }: SliderProps) {
   );
 }
 
-function Toggle(props: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return (
-    <label className="flex items-center justify-between text-xs text-stone-600">
-      {props.label}
-      <input
-        type="checkbox"
-        checked={props.checked}
-        onChange={(e) => props.onChange(e.target.checked)}
-        className="size-4 accent-slate-800"
-      />
-    </label>
-  );
-}
-
 export function Inspector() {
   const s = useEditorStore();
-  const nib = useEditorStore(useShallow(selectNib));
+  // 選択中はその線の設定を、なければこれから描く線の設定を表示する
+  const [selected] = useEditorStore(useShallow(selectSelected));
+  const drawingNib = useEditorStore(useShallow(selectNib));
+  const nib = selected?.nib ?? drawingNib;
+  const color = selected?.color ?? s.color;
   const { grid, background } = s.doc;
 
   return (
     <aside aria-label="設定" className="w-64 shrink-0 overflow-y-auto border-l border-stone-200 bg-white">
-      <ToolOptions />
+      {s.selecting ? <SelectionActions /> : <ToolOptions />}
+      <SymmetryOptions />
       <Section title="ニブ">
-        <Segments options={NIBS} value={s.nibType} onChange={s.setNibType} />
-        <NibPreview nib={nib} color={s.color} unitMm={grid.unitMm} />
+        <Segments options={NIBS} value={nib.type} onChange={s.setNibType} />
+        <NibPreview nib={nib} color={color} unitMm={grid.unitMm} />
         {nib.type === 'M' ? (
           <Slider
             label="線幅" unit="mm" min={0.1} max={3} step={0.05}
@@ -101,7 +94,7 @@ export function Inspector() {
           色
           <input
             type="color"
-            value={s.color}
+            value={color}
             onChange={(e) => s.setColor(e.target.value)}
             className="h-7 w-12 cursor-pointer"
           />
@@ -115,7 +108,7 @@ export function Inspector() {
             value={grid.cols}
             onChange={(e) => {
               const size = Number(e.target.value);
-              s.cancelDrawing();
+              s.cancel();
               s.updateGrid({ cols: size, rows: size });
             }}
             className="rounded border border-stone-300 px-1 py-0.5"

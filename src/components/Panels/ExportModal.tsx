@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { exportSvg } from '../../engine/svgExporter';
 import { useEditorStore } from '../../store/useEditorStore';
+import { downloadText } from '../download';
 
 type CopyStatus = 'idle' | 'copied' | 'failed';
 const COPY_LABELS: Record<CopyStatus, string> = {
@@ -27,15 +28,6 @@ export function ExportModal({ onClose }: { onClose: () => void }) {
       () => setCopyStatus('copied'),
       () => setCopyStatus('failed'),
     );
-
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'dotnib.svg';
-    link.click();
-    URL.revokeObjectURL(url);
-  };
 
   return (
     <dialog
@@ -89,7 +81,7 @@ export function ExportModal({ onClose }: { onClose: () => void }) {
         </button>
         <button
           type="button"
-          onClick={download}
+          onClick={() => downloadText(svg, 'dotnib.svg', 'image/svg+xml')}
           className="rounded bg-slate-800 px-3 py-1.5 text-white hover:bg-slate-700"
         >
           ダウンロード
