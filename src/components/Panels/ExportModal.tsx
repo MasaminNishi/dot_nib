@@ -145,7 +145,7 @@ export function ExportModal({ onClose }: { onClose: () => void }) {
               />
             </Field>
             <Toggle
-              label="Mニブの線を塗りの形にする"
+              label="線を塗りの形にする"
               checked={options.outline}
               onChange={(outline) => update({ outline })}
             />

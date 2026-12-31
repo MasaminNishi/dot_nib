@@ -11,6 +11,12 @@ export interface MNibConfig {
   widthMm: number;
 }
 
+/**
+ * angled: ペン先の角度と進行方向で太さが変わる,
+ * thick / thin: 方向によらず常に幅 W / 厚み T の太さで描く
+ */
+export type WidthMode = 'angled' | 'thick' | 'thin';
+
 export interface CMNibConfig {
   type: 'CM';
   /** ペン先の横幅 W */
@@ -19,6 +25,7 @@ export interface CMNibConfig {
   thicknessMm: number;
   /** ニブ角 θ。水平右方向が 0°、SVG 座標系（Y 軸下向き）で測る */
   angleDeg: number;
+  widthMode: WidthMode;
 }
 
 export type NibConfig = MNibConfig | CMNibConfig;

@@ -7,6 +7,7 @@ import type {
   NibConfig,
   Point,
   StrokeObject,
+  WidthMode,
 } from '../types/document';
 
 export const DOCUMENT_VERSION = '1';
@@ -101,6 +102,11 @@ function geometry(value: unknown, path: string): GeometryData {
   }
 }
 
+function widthMode(value: unknown, path: string): WidthMode {
+  if (value === undefined) return 'angled'; // この項目がない古いファイル
+  return value === 'angled' || value === 'thick' || value === 'thin' ? value : fail(path);
+}
+
 function nib(value: unknown, path: string): NibConfig {
   const o = object(value, path);
   const widthMm = number(o.widthMm, `${path}.widthMm`, 0.01, 100);
@@ -113,6 +119,7 @@ function nib(value: unknown, path: string): NibConfig {
         widthMm,
         thicknessMm: number(o.thicknessMm, `${path}.thicknessMm`, 0.01, 100),
         angleDeg: number(o.angleDeg, `${path}.angleDeg`, 0, 180),
+        widthMode: widthMode(o.widthMode, `${path}.widthMode`),
       };
     default:
       return fail(`${path}.type`);

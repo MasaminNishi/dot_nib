@@ -157,7 +157,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
 
   nibType: 'CM',
   mNib: { type: 'M', widthMm: 0.55 },
-  cmNib: { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 45 },
+  cmNib: { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 45, widthMode: 'angled' },
   color: INK_PRESETS[0].color,
   inkMode: 'flat',
 

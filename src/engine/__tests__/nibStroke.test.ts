@@ -7,6 +7,7 @@ const cm = (angleDeg: number): CMNibConfig => ({
   widthMm: 1.1,
   thicknessMm: 0.22,
   angleDeg,
+  widthMode: 'angled',
 });
 const W = 11;
 const T = 2.2;
@@ -78,7 +79,29 @@ describe('buildStrokeShape', () => {
       kind: 'stroke',
       d: 'M70 70L70 210',
       strokeWidth: '5.5',
+      linecap: 'round',
     });
+  });
+
+  it('太さ一定の CM ニブは、方向によらず同じ太さで角ばった端になる', () => {
+    const horizontal = { kind: 'line', p0: { x: 1, y: 1 }, p1: { x: 3, y: 1 } } as const;
+    for (const g of [geometry, horizontal]) {
+      const shape = (widthMode: 'thick' | 'thin') =>
+        buildStrokeShape({ geometry: g, nib: { ...cm(45), widthMode } }, 7);
+      expect(shape('thick')).toMatchObject({ kind: 'stroke', strokeWidth: '11', linecap: 'square' });
+      expect(shape('thin')).toMatchObject({ kind: 'stroke', strokeWidth: '2.2', linecap: 'square' });
+    }
+    const outlined = buildStrokeShape(
+      { geometry, nib: { ...cm(45), widthMode: 'thick' } },
+      7,
+      { outline: true },
+    );
+    // (70, 70)〜(70, 210) の線を、上下左右に 5.5 ずつ広げた長方形
+    const numbers = outlined.d.match(/[\d.]+/g)!.map(Number);
+    const xs = numbers.filter((_, i) => i % 2 === 0);
+    const ys = numbers.filter((_, i) => i % 2 === 1);
+    expect([Math.min(...xs), Math.max(...xs)]).toEqual([64.5, 75.5]);
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([64.5, 215.5]);
   });
 
   it('CM ニブはグリッドを中心とする閉じたパスを返す', () => {

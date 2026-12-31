@@ -4,8 +4,17 @@ import { formatNumber, formatPoint, mmToSvg, toSvgPoint, UNIT_SCALE } from './un
 
 /** 描画に必要な <path> の属性。エディタ表示と SVG 出力の両方がこれを使う。 */
 export type StrokeShape =
-  | { kind: 'stroke'; d: string; strokeWidth: string }
+  | { kind: 'stroke'; d: string; strokeWidth: string; linecap: 'round' | 'square' }
   | { kind: 'fill'; d: string };
+
+/** 方向によらず一定になる線の太さ（mm）。角度で変わるニブなら null */
+const constantWidthMm = (nib: NibConfig): number | null => {
+  if (nib.type === 'M' || nib.widthMode === 'thick') return nib.widthMm;
+  return nib.widthMode === 'thin' ? nib.thicknessMm : null;
+};
+
+/** 線の最大の太さ（mm） */
+export const maxWidthMm = (nib: NibConfig): number => constantWidthMm(nib) ?? nib.widthMm;
 
 /** 中心点 center（SVG 座標）に置いたペン先矩形の 4 頂点 */
 export function nibCorners(center: Point, nib: CMNibConfig, unitMm: number): Point[] {
@@ -30,13 +39,18 @@ export function sweepLine(p0: Point, p1: Point, nib: CMNibConfig, unitMm: number
 /**
  * 折れ線に沿ってペン先を掃引した輪郭を、単一の閉ループとして返す。
  * corners は原点を中心とするペン先の凸多角形（偏角の昇順）。
+ * squareCap を指定すると、両端をペン先の形ではなく、その長さだけ延ばした角形にする。
  *
  * 中心線を往復する閉路とペン先矩形の畳み込み（convolution）を作る。往路が左輪郭、
  * 復路が右輪郭、両端の折り返しがキャップになる。向きが変わる点では、曲がる方向に
  * ペン先の角を順にたどる。これにより掃引領域の内側の回転数は必ず 0 以外になり、
  * 急カーブで輪郭が自己交差しても fill-rule="nonzero" で白抜けしない。
  */
-export function sweepPolyline(path: readonly Point[], corners: readonly Point[]): Point[] {
+export function sweepPolyline(
+  path: readonly Point[],
+  corners: readonly Point[],
+  squareCap?: number,
+): Point[] {
   const count = corners.length;
   const segments = path.slice(1).map((b, i) => ({
     x: b.x - path[i]!.x,
@@ -69,6 +83,18 @@ export function sweepPolyline(path: readonly Point[], corners: readonly Point[])
       step = -step;
       steps = count - steps;
     }
+    const isCap = i === segments.length - 1 || i === vertices.length - 1;
+    if (isCap && squareCap !== undefined) {
+      const scale = squareCap / Math.hypot(incoming.x, incoming.y);
+      const d = { x: incoming.x * scale, y: incoming.y * scale };
+      const [a, b] = [corners[from]!, corners[to]!];
+      return [
+        { x: p.x + a.x, y: p.y + a.y },
+        { x: p.x + d.x - d.y, y: p.y + d.y + d.x },
+        { x: p.x + d.x + d.y, y: p.y + d.y - d.x },
+        { x: p.x + b.x, y: p.y + b.y },
+      ];
+    }
     return Array.from({ length: steps + 1 }, (_, k) => {
       const corner = corners[(from + step * k + count * 2) % count]!;
       return { x: p.x + corner.x, y: p.y + corner.y };
@@ -80,24 +106,43 @@ const SIMPLIFY_EPSILON = 0.15;
 const ORIGIN: Point = { x: 0, y: 0 };
 const ROUND_NIB_SIDES = 64;
 
-/** 原点を中心とするペン先の凸多角形。M ニブの円は正多角形で近似する。 */
-export function nibPolygon(nib: NibConfig, unitMm: number): Point[] {
-  if (nib.type === 'CM') return nibCorners(ORIGIN, nib, unitMm);
-  const radius = mmToSvg(nib.widthMm, unitMm) / 2;
+/** 円を近似する正多角形 */
+function roundNib(radius: number): Point[] {
   return Array.from({ length: ROUND_NIB_SIDES }, (_, i) => {
     const angle = (i / ROUND_NIB_SIDES) * Math.PI * 2;
     return { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
   });
 }
 
-function sweepGeometry(geometry: GeometryData, nib: NibConfig, unitMm: number): Point[] {
-  if (geometry.kind === 'line' && nib.type === 'CM')
-    return sweepLine(toSvgPoint(geometry.p0), toSvgPoint(geometry.p1), nib, unitMm);
-  const outline = sweepPolyline(flattenGeometry(geometry), nibPolygon(nib, unitMm));
-  // 極薄のペン先の太さや M ニブの丸い端が崩れないよう、ペン先の大きさに応じて許容値を下げる
-  const detail = nib.type === 'CM' ? nib.thicknessMm / 10 : nib.widthMm / 100;
-  const epsilon = Math.min(SIMPLIFY_EPSILON, mmToSvg(detail, unitMm));
+const squareAt = (p: Point, half: number): Point[] => [
+  { x: p.x - half, y: p.y - half },
+  { x: p.x + half, y: p.y - half },
+  { x: p.x + half, y: p.y + half },
+  { x: p.x - half, y: p.y + half },
+];
+
+function simplifyOutline(outline: Point[], nib: NibConfig, unitMm: number): Point[] {
+  const constantMm = constantWidthMm(nib);
+  // 極薄のペン先の太さや丸い端が崩れないよう、線の細さに応じて許容値を下げる
+  const detailMm =
+    nib.type === 'CM' && constantMm === null ? nib.thicknessMm / 10 : maxWidthMm(nib) / 100;
+  const epsilon = Math.min(SIMPLIFY_EPSILON, mmToSvg(detailMm, unitMm));
   return simplifyPolyline([...outline, outline[0]!], epsilon).slice(0, -1);
+}
+
+/** 線の輪郭（簡略化前） */
+function sweepGeometry(geometry: GeometryData, nib: NibConfig, unitMm: number): Point[] {
+  const constantMm = constantWidthMm(nib);
+  if (nib.type === 'CM' && constantMm === null) {
+    if (geometry.kind === 'line')
+      return sweepLine(toSvgPoint(geometry.p0), toSvgPoint(geometry.p1), nib, unitMm);
+    return sweepPolyline(flattenGeometry(geometry), nibCorners(ORIGIN, nib, unitMm));
+  }
+  const width = mmToSvg(constantMm ?? nib.widthMm, unitMm);
+  const path = flattenGeometry(geometry);
+  const isSquare = nib.type === 'CM';
+  if (isSquare && path.length === 1) return squareAt(path[0]!, width / 2);
+  return sweepPolyline(path, roundNib(width / 2), isSquare ? width / 2 : undefined);
 }
 
 /** 中心パスを SVG のパスコマンドで表す */
@@ -120,7 +165,7 @@ export function centerPath(geometry: GeometryData, decimals?: number): string {
 }
 
 export interface ShapeOptions {
-  /** M ニブも塗りつぶしパスに変換する */
+  /** 太さが一定の線も塗りつぶしパスに変換する */
   outline?: boolean;
   /** 座標の小数点以下の桁数 */
   decimals?: number;
@@ -131,14 +176,16 @@ export function buildStrokeShape(
   unitMm: number,
   { outline = false, decimals }: ShapeOptions = {},
 ): StrokeShape {
-  if (nib.type === 'M' && !outline) {
+  const constantMm = constantWidthMm(nib);
+  if (constantMm !== null && !outline) {
     return {
       kind: 'stroke',
       d: centerPath(geometry, decimals),
-      strokeWidth: formatNumber(mmToSvg(nib.widthMm, unitMm)),
+      strokeWidth: formatNumber(mmToSvg(constantMm, unitMm)),
+      linecap: nib.type === 'M' ? 'round' : 'square',
     };
   }
-  const points = sweepGeometry(geometry, nib, unitMm);
+  const points = simplifyOutline(sweepGeometry(geometry, nib, unitMm), nib, unitMm);
   return { kind: 'fill', d: `M${points.map((p) => formatPoint(p, decimals)).join('L')}Z` };
 }
 
@@ -156,14 +203,11 @@ export function strokeBounds(
 ): Bounds | null {
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const { geometry, nib } of strokes) {
-    const polygon = nibPolygon(nib, unitMm);
-    const rx = Math.max(...polygon.map((p) => p.x));
-    const ry = Math.max(...polygon.map((p) => p.y));
-    for (const { x, y } of flattenGeometry(geometry)) {
-      left = Math.min(left, x - rx);
-      right = Math.max(right, x + rx);
-      top = Math.min(top, y - ry);
-      bottom = Math.max(bottom, y + ry);
+    for (const { x, y } of sweepGeometry(geometry, nib, unitMm)) {
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
     }
   }
   return left === Infinity ? null : { x: left, y: top, width: right - left, height: bottom - top };

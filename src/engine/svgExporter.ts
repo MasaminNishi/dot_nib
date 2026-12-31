@@ -24,7 +24,7 @@ export interface SvgExportOptions {
   /** 表示中の罫線・ドットを含める */
   includeGrid: boolean;
   crop: CropShape;
-  /** M ニブの線も塗りつぶしパスに変換する */
+  /** 太さが一定の線も塗りつぶしパスに変換する */
   outline: boolean;
   /** パス座標の小数点以下の桁数 */
   decimals: number;
@@ -112,7 +112,7 @@ function strokeToSvg(
         fill: 'none',
         stroke: stroke.color,
         'stroke-width': shape.strokeWidth,
-        'stroke-linecap': 'round',
+        'stroke-linecap': shape.linecap,
         'stroke-linejoin': 'round',
         ...(translucent ? { 'stroke-opacity': INK_OPACITY } : {}),
         ...blend,

@@ -1,6 +1,7 @@
 import type { GeometryData, Point, StrokeObject } from '../types/document';
 import { arcThrough } from './drawing';
 import { curveEvaluator, distance, distanceToSegment, flattenGeometry } from './geometry';
+import { maxWidthMm } from './nibStroke';
 import {
   ROTATE_90,
   transformGeometry,
@@ -69,7 +70,7 @@ export function strokeAt(
   const p = toSvgPoint(point);
   return strokes.findLast(
     ({ geometry, nib }) =>
-      distanceToGeometry(p, geometry) <= Math.max(HIT_TOLERANCE, mmToSvg(nib.widthMm, unitMm) / 2),
+      distanceToGeometry(p, geometry) <= Math.max(HIT_TOLERANCE, mmToSvg(maxWidthMm(nib), unitMm) / 2),
   );
 }
 

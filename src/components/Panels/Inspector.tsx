@@ -1,7 +1,7 @@
 import { useShallow } from 'zustand/shallow';
 import { INK_PRESETS } from '../../inks';
 import { selectNib, selectSelected, useEditorStore } from '../../store/useEditorStore';
-import type { BackgroundConfig, NibType } from '../../types/document';
+import type { BackgroundConfig, NibType, WidthMode } from '../../types/document';
 import { NibPreview } from './NibPreview';
 import { ToolOptions } from './ToolOptions';
 import { SelectionActions } from './SelectionActions';
@@ -10,6 +10,11 @@ import { Section, Segments, Toggle } from './controls';
 
 const ANGLE_PRESETS = [0, 30, 45, 90].map((value) => ({ value, label: `${value}°` }));
 const GRID_SIZES = [8, 12, 16, 24, 32];
+const WIDTH_MODES: { value: WidthMode; label: string }[] = [
+  { value: 'angled', label: '変化する' },
+  { value: 'thick', label: '常に太い' },
+  { value: 'thin', label: '常に細い' },
+];
 const NIBS: { value: NibType; label: string }[] = [
   { value: 'M', label: 'Mニブ' },
   { value: 'CM', label: 'CMニブ' },
@@ -70,23 +75,36 @@ export function Inspector() {
           />
         ) : (
           <>
-            <Slider
-              label="幅" unit="mm" min={0.2} max={5} step={0.1}
-              value={nib.widthMm} onChange={(widthMm) => s.updateCMNib({ widthMm })}
-            />
-            <Slider
-              label="厚み" unit="mm" min={0.02} max={1} step={0.02}
-              value={nib.thicknessMm} onChange={(thicknessMm) => s.updateCMNib({ thicknessMm })}
-            />
-            <Slider
-              label="角度" unit="°" min={0} max={180} step={1}
-              value={nib.angleDeg} onChange={(angleDeg) => s.updateCMNib({ angleDeg })}
-            />
             <Segments
-              options={ANGLE_PRESETS}
-              value={nib.angleDeg}
-              onChange={(angleDeg) => s.updateCMNib({ angleDeg })}
+              options={WIDTH_MODES}
+              value={nib.widthMode}
+              onChange={(widthMode) => s.updateCMNib({ widthMode })}
             />
+            {nib.widthMode !== 'thin' && (
+              <Slider
+                label="幅" unit="mm" min={0.2} max={5} step={0.1}
+                value={nib.widthMm} onChange={(widthMm) => s.updateCMNib({ widthMm })}
+              />
+            )}
+            {nib.widthMode !== 'thick' && (
+              <Slider
+                label="厚み" unit="mm" min={0.02} max={1} step={0.02}
+                value={nib.thicknessMm} onChange={(thicknessMm) => s.updateCMNib({ thicknessMm })}
+              />
+            )}
+            {nib.widthMode === 'angled' && (
+              <>
+                <Slider
+                  label="角度" unit="°" min={0} max={180} step={1}
+                  value={nib.angleDeg} onChange={(angleDeg) => s.updateCMNib({ angleDeg })}
+                />
+                <Segments
+                  options={ANGLE_PRESETS}
+                  value={nib.angleDeg}
+                  onChange={(angleDeg) => s.updateCMNib({ angleDeg })}
+                />
+              </>
+            )}
           </>
         )}
       </Section>

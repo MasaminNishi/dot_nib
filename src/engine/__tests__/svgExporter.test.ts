@@ -26,7 +26,7 @@ const doc: DocumentState = {
     {
       id: 'b',
       geometry: { kind: 'line', p0: { x: 1, y: 1 }, p1: { x: 1, y: 3 } },
-      nib: { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 0 },
+      nib: { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 0, widthMode: 'angled' },
       color: '#1f2a44',
       inkMode: 'flat',
     },

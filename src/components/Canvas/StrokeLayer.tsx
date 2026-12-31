@@ -20,7 +20,7 @@ export const StrokePath = memo(function StrokePath({ stroke, unitMm }: StrokePat
       fill="none"
       stroke={stroke.color}
       strokeWidth={shape.strokeWidth}
-      strokeLinecap="round"
+      strokeLinecap={shape.linecap}
       strokeLinejoin="round"
     />
   ) : (

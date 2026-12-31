@@ -74,11 +74,11 @@ function mismatches(geometry: GeometryData, nib: NibConfig): string[] {
 describe('CM ニブの曲線掃引', () => {
   describe.each(Object.entries(CURVES))('%s', (_, geometry) => {
     it.each([0, 45, 90, 120])('ニブ角 %d° で掃引範囲と一致する', (angleDeg) => {
-      expect(mismatches(geometry, { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg })).toEqual([]);
+      expect(mismatches(geometry, { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg, widthMode: 'angled' })).toEqual([]);
     });
 
     it('曲率半径より太いペン先でも白抜け・はみ出しがない', () => {
-      expect(mismatches(geometry, { type: 'CM', widthMm: 5, thicknessMm: 1, angleDeg: 30 })).toEqual([]);
+      expect(mismatches(geometry, { type: 'CM', widthMm: 5, thicknessMm: 1, angleDeg: 30, widthMode: 'angled' })).toEqual([]);
     });
   });
 
@@ -87,9 +87,36 @@ describe('CM ニブの曲線掃引', () => {
     expect(mismatches(geometry, { type: 'M', widthMm: 3 })).toEqual([]);
   });
 
+  it.each(Object.entries(CURVES))('太さ一定の CM ニブのアウトライン化: %s', (_, geometry) => {
+    // 端の角形キャップを除けば、直径が同じ丸ペンの掃引範囲と一致する
+    for (const widthMode of ['thick', 'thin'] as const) {
+      const nib: CMNibConfig = { type: 'CM', widthMm: 3, thicknessMm: 0.4, angleDeg: 30, widthMode };
+      const half = (widthMode === 'thick' ? 30 : 4) / 2;
+      const { d } = buildStrokeShape({ geometry, nib }, 7, { outline: true });
+      const polygon = parsePolygon(d);
+      const path = flattenGeometry(geometry);
+      const xs = polygon.map((p) => p.x);
+      const ys = polygon.map((p) => p.y);
+      const wrong: string[] = [];
+      for (let x = Math.min(...xs) - 3; x < Math.max(...xs) + 3; x += 2.9) {
+        for (let y = Math.min(...ys) - 3; y < Math.max(...ys) + 3; y += 2.9) {
+          const p = pt(x, y);
+          const depth = Math.min(...path.map((c) => distance(p, c))) - half;
+          const filled = windingNumber(p, polygon) !== 0;
+          const nearEnd =
+            Math.min(distance(p, path[0]!), distance(p, path.at(-1)!)) < half * Math.SQRT2 + 0.3;
+          // サンプル間隔（最大 4.4）の分だけ、点までの距離は実際より大きく出る
+          if (depth < -0.3 && !filled) wrong.push(`欠け (${x}, ${y})`);
+          if (depth > 1.5 && filled && !nearEnd) wrong.push(`はみ出し (${x}, ${y})`);
+        }
+      }
+      expect(wrong).toEqual([]);
+    }
+  });
+
   it('描画範囲は輪郭の外接矩形と一致する', () => {
     for (const geometry of Object.values(CURVES)) {
-      const nib: CMNibConfig = { type: 'CM', widthMm: 3, thicknessMm: 0.4, angleDeg: 30 };
+      const nib: CMNibConfig = { type: 'CM', widthMm: 3, thicknessMm: 0.4, angleDeg: 30, widthMode: 'angled' };
       const polygon = parsePolygon(buildStrokeShape({ geometry, nib }, 7).d);
       const bounds = strokeBounds([{ geometry, nib }], 7)!;
       const xs = polygon.map((p) => p.x);
@@ -102,7 +129,7 @@ describe('CM ニブの曲線掃引', () => {
   });
 
   it('輪郭の頂点数を抑える', () => {
-    const nib: CMNibConfig = { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 45 };
+    const nib: CMNibConfig = { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 45, widthMode: 'angled' };
     const large: GeometryData = { ...quarter, p1: pt(8, 8), radiusGrid: 8 };
     // 許容誤差 0.15 で必要な理論値は左右合わせて約 70。簡略化前は 400 点以上ある。
     expect(parsePolygon(buildStrokeShape({ geometry: large, nib }, 7).d).length).toBeLessThan(150);
@@ -113,7 +140,7 @@ describe('CM ニブの曲線掃引', () => {
     const shape = buildStrokeShape(
       {
         geometry: { kind: 'cubic', p0: p, p1: p, cp1: p, cp2: p },
-        nib: { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 0 },
+        nib: { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 0, widthMode: 'angled' },
       },
       7,
     );

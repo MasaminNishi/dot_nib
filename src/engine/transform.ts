@@ -109,7 +109,9 @@ interface Styled {
 /** 描く向きを無視して、同じ見た目になるストロークに同じ値を返す */
 const shapeKey = ({ geometry, nib }: Styled): string => {
   const keys = [JSON.stringify(geometry), JSON.stringify(reverseGeometry(geometry))].sort();
-  return keys[0]! + JSON.stringify(nib);
+  // 太さが一定のニブでは、角度が違っても見た目は同じ
+  const ignoresAngle = nib.type === 'CM' && nib.widthMode !== 'angled';
+  return keys[0]! + JSON.stringify(ignoresAngle ? { ...nib, angleDeg: 0 } : nib);
 };
 
 /** 対称描画の複製一式（元のストロークが先頭）。対称軸上で重なる複製は除く。 */

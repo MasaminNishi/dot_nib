@@ -14,7 +14,7 @@ import {
 
 const pt = (x: number, y: number): Point => ({ x, y });
 const line = (p0: Point, p1: Point): GeometryData => ({ kind: 'line', p0, p1 });
-const cm: CMNibConfig = { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 30 };
+const cm: CMNibConfig = { type: 'CM', widthMm: 1.1, thicknessMm: 0.22, angleDeg: 30, widthMode: 'angled' };
 const arc: GeometryData = {
   kind: 'arc', p0: pt(1, 1), p1: pt(3, 3), radiusGrid: 2, largeArc: false, sweep: true,
 };
@@ -56,6 +56,14 @@ describe('applySymmetry', () => {
       copies('rotate-4', arc, follow).map(({ nib }) => nib.type === 'CM' && nib.angleDeg);
     expect(angles(false)).toEqual([30, 30, 30, 30]);
     expect(angles(true)).toEqual([30, 120, 30, 120]);
+  });
+
+  it('太さ一定のニブは、軸上で角度だけが違う複製を作らない', () => {
+    const nib: CMNibConfig = { ...cm, widthMode: 'thick' };
+    const settings = { mode: 'mirror-x', center: null, transformNibAngle: true } as const;
+    const onAxis = line(pt(8, 1), pt(8, 5));
+    expect(applySymmetry({ geometry: onAxis, nib }, settings, center)).toHaveLength(1);
+    expect(applySymmetry({ geometry: onAxis, nib: cm }, settings, center)).toHaveLength(2);
   });
 
   it('対称軸に重なる複製は作らない', () => {
@@ -122,7 +130,10 @@ describe('JSON 入出力', () => {
 
   it('後から追加した項目がない古いファイルも読み込める', () => {
     const { showCircleGuide: _c, showMarginGuide: _m, ...grid } = doc.grid;
-    const strokes = doc.strokes.map(({ inkMode: _, ...rest }) => rest);
+    const strokes = doc.strokes.map(({ inkMode: _, nib, ...rest }) => {
+      const { widthMode: _w, ...oldNib } = { widthMode: undefined, ...nib };
+      return { ...rest, nib: oldNib };
+    });
     expect(parseDocument(JSON.stringify({ ...doc, grid, strokes }))).toEqual(doc);
   });
 
