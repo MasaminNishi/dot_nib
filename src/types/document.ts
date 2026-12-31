@@ -43,6 +43,8 @@ export interface StrokeObject {
   nib: NibConfig;
   /** #rrggbb */
   color: string;
+  /** 対称描画で同時に作られたストロークに共通の値 */
+  groupId?: string;
 }
 
 export interface GridConfig {

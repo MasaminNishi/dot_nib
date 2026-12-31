@@ -38,7 +38,7 @@ const lerp = (a: Point, b: Point, t: number): Point => ({
 
 export const distance = (a: Point, b: Point): number => Math.hypot(b.x - a.x, b.y - a.y);
 
-function distanceToSegment(p: Point, a: Point, b: Point): number {
+export function distanceToSegment(p: Point, a: Point, b: Point): number {
   const lengthSq = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
   if (lengthSq === 0) return distance(p, a);
   const t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / lengthSq;

@@ -90,7 +90,7 @@ const polygonPath = (points: readonly Point[]): string =>
   `M${points.map(formatPoint).join('L')}Z`;
 
 /** 中心パスを SVG のパスコマンドで表す */
-function centerPath(geometry: GeometryData): string {
+export function centerPath(geometry: GeometryData): string {
   const at = (p: Point) => formatPoint(toSvgPoint(p));
   const start = `M${at(geometry.p0)}`;
   const end = at(geometry.p1);
