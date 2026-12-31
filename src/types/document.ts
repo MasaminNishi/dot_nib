@@ -23,8 +23,19 @@ export interface CMNibConfig {
 
 export type NibConfig = MNibConfig | CMNibConfig;
 
-/** 中心パス。Phase 2 で quad / cubic / arc を追加する。 */
-export type GeometryData = { kind: 'line'; p0: Point; p1: Point };
+/** 中心パス。arc の largeArc / sweep は SVG の A コマンドと同じ意味。 */
+export type GeometryData =
+  | { kind: 'line'; p0: Point; p1: Point }
+  | { kind: 'quad'; p0: Point; p1: Point; cp: Point }
+  | { kind: 'cubic'; p0: Point; p1: Point; cp1: Point; cp2: Point }
+  | {
+      kind: 'arc';
+      p0: Point;
+      p1: Point;
+      radiusGrid: number;
+      largeArc: boolean;
+      sweep: boolean;
+    };
 
 export interface StrokeObject {
   id: string;
