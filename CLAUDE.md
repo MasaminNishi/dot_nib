@@ -9,11 +9,20 @@
 ## 1. 技術スタックと開発コマンド
 
 - **Stack**: React 19, TypeScript (strict), Vite, Tailwind CSS, Zustand, Vitest
-- **主要コマンド**:
-  - `npm run dev` : 開発サーバー起動
-  - `npm run test` : Vitest による単体テスト実行（特に `src/engine/` の検証に必須）
-  - `npx tsc --noEmit` : 型チェック（タスク完了前に必ず実行すること）
-  - `npm run build` : プロダクションビルド確認
+- **開発環境**: 依存関係の大本は `flake.nix`。Node.js は nixpkgs から、Vite を含む JS 依存は `package-lock.json` を元に Nix がビルドする（ホストへの Node.js / npm のインストールは不要）。
+- **主要コマンド**（リポジトリ内のどこからでも実行可）:
+  - `nix run .#dev` : 開発サーバー起動
+  - `nix run .#test` : Vitest による単体テスト実行（特に `src/engine/` の検証に必須）
+  - `nix run .#typecheck` : 型チェック（タスク完了前に必ず実行すること）
+  - `nix run .#build` : プロダクションビルド確認（`nix run .#preview` で配信）
+  - `nix flake check` : 型チェック・テスト・ビルドをサンドボックス内でまとめて検証
+  - `nix run .#verify-ui` : 実ブラウザでの操作確認（Linux のみ。手順は `.claude/skills/verify-ui`）
+- **依存関係の追加**: `nix run .#npm -- install [-D] <pkg>`。lock だけが更新され、実体は次回の `nix run` で用意される。
+- **注意点**:
+  - `node_modules` は Nix ストアへの読み取り専用リンク。ここへ書き込むツールの設定は避ける。
+  - Flake は Git 管理下のファイルしか見ない。新規ファイルは `git add` してから `nix flake check` を実行する。
+  - nixpkgs の `vite` は同名の別ソフトなので使わない。
+- **コミット**: `Feat:` / `Fix:` / `Docs:` / `Chore:` などの接頭辞 + 日本語の要約。
 
 ---
 
@@ -86,6 +95,6 @@ SVG座標系（Y軸下向き）において、角度 $\theta$（ラジアン、�
 `SPEC.md` セクション8のフェーズ順（Phase 1 → 2 → 3 → 4）に従って段階的に実装すること。
 
 ### 各フェーズの完了条件（Definition of Done）
-1. **型安全性**: `npx tsc --noEmit` がエラー 0 件であること。`any` 型の使用は原則禁止。
-2. **単体テスト**: `src/engine/` に追加・変更したロジック（特に凸包、CMニブ掃引、対称変換、SVG出力）に対する Vitest テストを作成し、`npm run test` がすべてパスすること。
-3. **視覚的検証**: SVG出力の `viewBox`・パス座標がグリッドと厳密に一致していること。
+1. **型安全性**: `nix run .#typecheck` がエラー 0 件であること。`any` 型の使用は原則禁止。
+2. **単体テスト**: `src/engine/` に追加・変更したロジック（特に凸包、CMニブ掃引、対称変換、SVG出力）に対する Vitest テストを作成し、`nix run .#test` がすべてパスすること。
+3. **視覚的検証**: SVG出力の `viewBox`・パス座標がグリッドと厳密に一致していること。UI の変更は `verify-ui` スキルで実際に操作して確認すること。
