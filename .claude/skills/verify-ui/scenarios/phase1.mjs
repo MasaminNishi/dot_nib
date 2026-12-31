@@ -17,7 +17,7 @@ export default async function phase1(page) {
   page.expect('CM の線が 8 本', await page.evaluate(STROKES), 8);
 
   // M ニブの連続描画。同じ点の再クリックで終了する
-  await page.key('1');
+  await page.key('2');
   await page.click('連続');
   for (const [x, y] of [[8, 2], [14, 8], [8, 14], [2, 8], [8, 2], [8, 2]]) await page.clickDot(x, y);
   page.expect('M の線が 4 本増える', await page.evaluate(STROKES), 12);
@@ -35,7 +35,7 @@ export default async function phase1(page) {
 
   // 半マススナップとゴースト表示、Esc でキャンセル
   await page.click('1本ずつ');
-  await page.key('2');
+  await page.key('1');
   await page.click('半マスにもスナップ');
   await page.clickDot(0.5, 15.5);
   await page.hoverDot(5.5, 13);

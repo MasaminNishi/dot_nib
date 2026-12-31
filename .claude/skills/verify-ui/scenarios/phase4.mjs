@@ -27,7 +27,7 @@ export default async function phase4(page) {
   const zoomed = await screenOf(12, 4);
   console.log('ずれ(px):', Math.hypot(before.x - zoomed.x, before.y - zoomed.y));
   page.expect('カーソル下の点は動かない', near(before, zoomed), true);
-  await page.key('1');
+  await page.key('2');
   await draw([11, 3], [13, 5]);
   page.expect('拡大中も正しくスナップ', await page.evaluate(PATHS), ['M770 210L910 350']);
   const target = await screenOf(13, 5);
@@ -42,7 +42,7 @@ export default async function phase4(page) {
 
   // --- インクとガイド ---
   await page.click('新規');
-  await page.key('2');
+  await page.key('1');
   await page.click('8回万華鏡対称');
   await page.click('重なりを濃くする');
   await page.click('紺碧');

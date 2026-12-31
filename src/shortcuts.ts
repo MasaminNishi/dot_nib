@@ -47,8 +47,8 @@ function run(event: KeyboardEvent): boolean {
   else if (key === ' ' && store.pendingPoints.length > 0 && !event.repeat) store.flipArc();
   else if ((key === 'delete' || key === 'backspace') && store.selectedIds.length > 0)
     store.deleteSelected();
-  else if (key === '1') store.setNibType('M');
-  else if (key === '2') store.setNibType('CM');
+  else if (key === '1') store.setNibType('CM');
+  else if (key === '2') store.setNibType('M');
   else return false;
   return true;
 }

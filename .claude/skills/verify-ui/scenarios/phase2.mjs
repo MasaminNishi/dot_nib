@@ -9,7 +9,7 @@ export default async function phase2(page) {
   const last = async () => (await page.evaluate(PATHS)).at(-1);
 
   // M ニブは曲線コマンドがそのまま出るので座標を照合できる
-  await page.key('1');
+  await page.key('2');
   await page.key('a');
   await draw([1, 1], [3, 3]);
   page.expect('四分円', await last(), 'M70 70A140 140 0 0 1 210 210');
@@ -39,7 +39,7 @@ export default async function phase2(page) {
   page.expect('三次ベジェ', await last(), 'M420 420C560 210 560 630 700 420');
 
   // 同じ種類の曲線を太めの CM ニブで描いて目視する
-  await page.key('2');
+  await page.key('1');
   await page.evaluate(`(() => {
     const slider = [...document.querySelectorAll('label')].find((l) => l.textContent.startsWith('太幅')).querySelector('input');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(slider, 3);

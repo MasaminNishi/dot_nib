@@ -13,7 +13,7 @@ export default async function phase3(page) {
   };
 
   // --- 対称描画 ---
-  await page.key('1');
+  await page.key('2');
   await page.click('4回回転対称');
   await draw([8, 7], [8, 5]);
   page.expect('4 回回転', await paths(), [
@@ -52,7 +52,7 @@ export default async function phase3(page) {
   await page.key('z', 2);
   await page.key('d', 2);
   page.expect('複製', [(await paths()).length, (await selected()).length], [4, 2]);
-  await page.key('2');
+  await page.key('1');
   page.expect('選択中の線を CM ニブに変更', (await paths()).filter((d) => d.endsWith('Z')).length, 2);
   await page.key('Delete');
   page.expect('削除', (await paths()).length, 2);
@@ -92,7 +92,7 @@ export default async function phase3(page) {
 
   // --- 円弧の編集 ---
   await page.click('新規');
-  await page.key('1');
+  await page.key('2');
   await page.key('a');
   await draw([1, 1], [3, 3]);
   await page.key('v');
@@ -103,7 +103,7 @@ export default async function phase3(page) {
   await page.dragDot(...middle, 1, 3);
   page.expect('通過点をドラッグ', await paths(), ['M70 70A98.99 98.99 0 0 0 210 210']);
   await page.key('Escape');
-  await page.key('2');
+  await page.key('1');
 
   // --- 目視用 ---
   await page.click('新規');
