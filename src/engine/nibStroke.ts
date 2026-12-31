@@ -13,6 +13,21 @@ const constantWidthMm = (nib: NibConfig): number | null => {
   return nib.widthMode === 'thin' ? nib.thicknessMm : null;
 };
 
+/** 他の線とつながる端の形。点から線の奥を見て、左回り側 (ccw) と右回り側 (cw) の縁に分ける */
+export interface EndCap {
+  /** 縁の側から点へ向かう順 */
+  ccw: Point[];
+  cw: Point[];
+  /** 線の端の点。null なら ccw と cw を直接つなぐ */
+  apex: Point | null;
+}
+
+/** ストロークの両端のうち、形を差し替えるもの */
+export interface StrokeEnds {
+  start?: EndCap;
+  finish?: EndCap;
+}
+
 /** 線の最大の太さ（mm） */
 export const maxWidthMm = (nib: NibConfig): number => constantWidthMm(nib) ?? nib.widthMm;
 
@@ -39,6 +54,7 @@ export function sweepLine(p0: Point, p1: Point, nib: CMNibConfig, unitMm: number
 /**
  * 折れ線に沿ってペン先を掃引した輪郭を、単一の閉ループとして返す。
  * corners は原点を中心とするペン先の凸多角形（偏角の昇順）。
+ * ends で指定した端は、つなぎ目用の形に差し替える。
  * squareCap を指定すると、両端をペン先の形ではなく、その長さだけ延ばした角形にする。
  *
  * 中心線を往復する閉路とペン先矩形の畳み込み（convolution）を作る。往路が左輪郭、
@@ -50,6 +66,7 @@ export function sweepPolyline(
   path: readonly Point[],
   corners: readonly Point[],
   squareCap?: number,
+  ends: StrokeEnds = {},
 ): Point[] {
   const count = corners.length;
   const segments = path.slice(1).map((b, i) => ({
@@ -67,7 +84,10 @@ export function sweepPolyline(
   const directions = [...segments, ...segments.toReversed().map((d) => ({ x: -d.x, y: -d.y }))];
   const vertices = [...path.slice(1), ...path.slice(0, -1).toReversed()];
 
-  return vertices.flatMap((p, i) => {
+  const outline = vertices.map((p, i) => {
+    const cap =
+      i === segments.length - 1 ? ends.finish : i === vertices.length - 1 ? ends.start : undefined;
+    if (cap) return [...cap.cw, ...(cap.apex ? [cap.apex] : []), ...cap.ccw.toReversed()];
     const incoming = directions[i]!;
     const outgoing = directions[(i + 1) % directions.length]!;
     const from = leftCorner(incoming);
@@ -100,6 +120,30 @@ export function sweepPolyline(
       return { x: p.x + corner.x, y: p.y + corner.y };
     });
   });
+
+  // 差し替えた端より外側に残っている縁の点を取り除く
+  const trim = (from: number, step: 1 | -1, limit: Point | undefined, outward: Point) => {
+    if (!limit) return;
+    const stop = step === 1 ? (from < segments.length ? segments.length - 1 : vertices.length - 1)
+      : from < segments.length ? -1 : segments.length - 1;
+    for (let i = from; i !== stop; i += step) {
+      const kept = outline[i]!.filter(
+        (q) => (q.x - limit.x) * outward.x + (q.y - limit.y) * outward.y < -1e-6,
+      );
+      if (kept.length === outline[i]!.length) break;
+      outline[i] = kept;
+    }
+  };
+  const last = segments.length - 1;
+  if (ends.finish) {
+    trim(last - 1, -1, ends.finish.cw[0], directions[last]!);
+    trim(last + 1, 1, ends.finish.ccw[0], directions[last]!);
+  }
+  if (ends.start) {
+    trim(vertices.length - 2, -1, ends.start.cw[0], directions.at(-1)!);
+    trim(0, 1, ends.start.ccw[0], directions.at(-1)!);
+  }
+  return outline.flat();
 }
 
 const SIMPLIFY_EPSILON = 0.15;
@@ -130,19 +174,42 @@ function simplifyOutline(outline: Point[], nib: NibConfig, unitMm: number): Poin
   return simplifyPolyline([...outline, outline[0]!], epsilon).slice(0, -1);
 }
 
+const hasEnds = (ends: StrokeEnds | undefined): boolean =>
+  ends?.start !== undefined || ends?.finish !== undefined;
+
+function sweepPath(geometry: GeometryData): Point[] {
+  const { p0, p1 } = geometry;
+  const isSegment = geometry.kind === 'line' && (p0.x !== p1.x || p0.y !== p1.y);
+  return isSegment ? [toSvgPoint(p0), toSvgPoint(p1)] : flattenGeometry(geometry);
+}
+
+/** 進行方向 direction（単位ベクトル）に対する、中心線から縁までの距離（SVG 単位） */
+export function bandHalfWidth(nib: NibConfig, unitMm: number, direction: Point): number {
+  const constantMm = constantWidthMm(nib);
+  if (constantMm !== null || nib.type === 'M') return mmToSvg(maxWidthMm(nib), unitMm) / 2;
+  return Math.max(
+    ...nibCorners(ORIGIN, nib, unitMm).map((c) => direction.x * c.y - direction.y * c.x),
+  );
+}
+
 /** 線の輪郭（簡略化前） */
-function sweepGeometry(geometry: GeometryData, nib: NibConfig, unitMm: number): Point[] {
+function sweepGeometry(
+  geometry: GeometryData,
+  nib: NibConfig,
+  unitMm: number,
+  ends?: StrokeEnds,
+): Point[] {
   const constantMm = constantWidthMm(nib);
   if (nib.type === 'CM' && constantMm === null) {
-    if (geometry.kind === 'line')
+    if (geometry.kind === 'line' && !hasEnds(ends))
       return sweepLine(toSvgPoint(geometry.p0), toSvgPoint(geometry.p1), nib, unitMm);
-    return sweepPolyline(flattenGeometry(geometry), nibCorners(ORIGIN, nib, unitMm));
+    return sweepPolyline(sweepPath(geometry), nibCorners(ORIGIN, nib, unitMm), undefined, ends);
   }
   const width = mmToSvg(constantMm ?? nib.widthMm, unitMm);
-  const path = flattenGeometry(geometry);
+  const path = sweepPath(geometry);
   const isSquare = nib.type === 'CM';
   if (isSquare && path.length === 1) return squareAt(path[0]!, width / 2);
-  return sweepPolyline(path, roundNib(width / 2), isSquare ? width / 2 : undefined);
+  return sweepPolyline(path, roundNib(width / 2), isSquare ? width / 2 : undefined, ends);
 }
 
 /** 中心パスを SVG のパスコマンドで表す */
@@ -169,15 +236,17 @@ export interface ShapeOptions {
   outline?: boolean;
   /** 座標の小数点以下の桁数 */
   decimals?: number;
+  /** 他の線とつながる端の形（resolveJoints の結果） */
+  ends?: StrokeEnds;
 }
 
 export function buildStrokeShape(
   { geometry, nib }: { geometry: GeometryData; nib: NibConfig },
   unitMm: number,
-  { outline = false, decimals }: ShapeOptions = {},
+  { outline = false, decimals, ends }: ShapeOptions = {},
 ): StrokeShape {
   const constantMm = constantWidthMm(nib);
-  if (constantMm !== null && !outline) {
+  if (constantMm !== null && !outline && !hasEnds(ends)) {
     return {
       kind: 'stroke',
       d: centerPath(geometry, decimals),
@@ -185,7 +254,7 @@ export function buildStrokeShape(
       linecap: nib.type === 'M' ? 'round' : 'square',
     };
   }
-  const points = simplifyOutline(sweepGeometry(geometry, nib, unitMm), nib, unitMm);
+  const points = simplifyOutline(sweepGeometry(geometry, nib, unitMm, ends), nib, unitMm);
   return { kind: 'fill', d: `M${points.map((p) => formatPoint(p, decimals)).join('L')}Z` };
 }
 
@@ -200,10 +269,11 @@ export interface Bounds {
 export function strokeBounds(
   strokes: readonly { geometry: GeometryData; nib: NibConfig }[],
   unitMm: number,
+  ends: readonly StrokeEnds[] = [],
 ): Bounds | null {
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const { geometry, nib } of strokes) {
-    for (const { x, y } of sweepGeometry(geometry, nib, unitMm)) {
+  for (const [i, { geometry, nib }] of strokes.entries()) {
+    for (const { x, y } of sweepGeometry(geometry, nib, unitMm, ends[i])) {
       left = Math.min(left, x);
       right = Math.max(right, x);
       top = Math.min(top, y);

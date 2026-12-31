@@ -1,6 +1,7 @@
 import { useRef, useState, type MouseEvent } from 'react';
 import { useShallow } from 'zustand/shallow';
 import { geometryFromPoints } from '../../engine/drawing';
+import { resolveJoints } from '../../engine/joints';
 import { backgroundFill } from '../../engine/svgExporter';
 import { applySymmetry } from '../../engine/transform';
 import { snapToGrid, toSvgPoint, UNIT_SCALE } from '../../engine/units';
@@ -62,6 +63,11 @@ export function EditorCanvas() {
   const points = hover && !selecting ? [...pendingPoints, hover] : pendingPoints;
   const ghost = pendingPoints.length > 0 ? geometryFromPoints(mode, points) : null;
   const ghosts = ghost ? applySymmetry({ geometry: ghost, nib }, symmetry, center) : [];
+  // 描いている途中の線も含めて角を整え、確定後と同じ見た目にする
+  const joints = resolveJoints(
+    [...strokes, ...ghosts.map((copy) => ({ ...copy, inkMode }))],
+    grid.unitMm,
+  );
   const marquee = selection.marquee && {
     from: toSvgPoint(selection.marquee.from),
     to: toSvgPoint(selection.marquee.to),
@@ -129,11 +135,16 @@ export function EditorCanvas() {
       <g clipPath="url(#paper-clip)">
         <rect {...paper} fill={backgroundFill(doc.background) ?? 'url(#checker)'} />
         <GridOverlay grid={grid} />
-        <StrokeLayer strokes={strokes} unitMm={grid.unitMm} />
+        <StrokeLayer strokes={strokes} unitMm={grid.unitMm} joints={joints} />
         {ghosts.length > 0 && (
           <g opacity={0.45}>
             {ghosts.map((copy, i) => (
-              <StrokePath key={i} stroke={{ ...copy, color, inkMode }} unitMm={grid.unitMm} />
+              <StrokePath
+                key={i}
+                stroke={{ ...copy, color, inkMode }}
+                unitMm={grid.unitMm}
+                ends={joints[strokes.length + i]}
+              />
             ))}
           </g>
         )}

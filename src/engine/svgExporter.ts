@@ -1,5 +1,6 @@
 import type { BackgroundConfig, DocumentState, GridConfig, StrokeObject } from '../types/document';
-import { buildStrokeShape, strokeBounds, type Bounds } from './nibStroke';
+import { resolveJoints } from './joints';
+import { buildStrokeShape, strokeBounds, type Bounds, type ShapeOptions } from './nibStroke';
 import { formatNumber, UNIT_SCALE } from './units';
 
 export const PAPER_COLOR = '#FAF9F5';
@@ -67,7 +68,7 @@ export function exportBounds(
     width: doc.grid.cols * UNIT_SCALE,
     height: doc.grid.rows * UNIT_SCALE,
   };
-  const content = area === 'content' ? strokeBounds(doc.strokes, doc.grid.unitMm) : null;
+  const content = area === 'content' ? strokeBounds(doc.strokes, doc.grid.unitMm, resolveJoints(doc.strokes, doc.grid.unitMm)) : null;
   if (!content) return canvas;
   const longest = Math.max(content.width, content.height);
   const width = (square ? longest : content.width) + padding * UNIT_SCALE * 2;
@@ -101,7 +102,7 @@ const element = (name: string, attrs: Attributes): string => `<${name}${attribut
 function strokeToSvg(
   stroke: StrokeObject,
   unitMm: number,
-  options: Pick<SvgExportOptions, 'outline' | 'decimals'>,
+  options: ShapeOptions,
 ): string {
   const shape = buildStrokeShape(stroke, unitMm, options);
   const translucent = stroke.inkMode === 'translucent';
@@ -180,10 +181,13 @@ export function exportSvg(doc: DocumentState, overrides: Partial<SvgExportOption
   const bounds = exportBounds(doc, options);
   const { x, y, width, height } = bounds;
   const fill = options.includeBackground ? backgroundFill(doc.background) : null;
+  const joints = resolveJoints(doc.strokes, doc.grid.unitMm);
   const body = [
     ...(fill ? [element('rect', { ...(x || y ? { x, y } : {}), width, height, fill })] : []),
     ...(options.includeGrid ? gridToSvg(doc.grid) : []),
-    ...doc.strokes.map((stroke) => strokeToSvg(stroke, doc.grid.unitMm, options)),
+    ...doc.strokes.map((stroke, i) =>
+      strokeToSvg(stroke, doc.grid.unitMm, { ...options, ends: joints[i] }),
+    ),
   ];
   const content =
     options.crop === 'none'
