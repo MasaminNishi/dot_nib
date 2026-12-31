@@ -20,8 +20,8 @@ const WIDTH_MODES: { value: WidthMode; label: string }[] = [
   { value: 'thin', label: '常に細い' },
 ];
 const NIBS: { value: NibType; label: string }[] = [
-  { value: 'M', label: 'Mニブ' },
   { value: 'CM', label: 'CMニブ' },
+  { value: 'M', label: 'Mニブ' },
 ];
 
 interface SliderProps {
