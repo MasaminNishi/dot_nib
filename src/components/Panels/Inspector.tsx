@@ -1,7 +1,7 @@
 import { useShallow } from 'zustand/shallow';
 import { INK_PRESETS } from '../../inks';
 import { selectNib, selectSelected, useEditorStore } from '../../store/useEditorStore';
-import type { BackgroundConfig, NibType, WidthMode } from '../../types/document';
+import type { BackgroundConfig, NibType, Subdivisions, WidthMode } from '../../types/document';
 import { NibPreview } from './NibPreview';
 import { ToolOptions } from './ToolOptions';
 import { SelectionActions } from './SelectionActions';
@@ -13,6 +13,11 @@ const ANGLE_PRESETS = [-45, 0, 45, 90].map((degrees) => ({
   value: (degrees + 180) % 180,
   label: `${degrees}°`,
 }));
+const SNAPS: { value: Subdivisions; label: string }[] = [
+  { value: 1, label: '1マス' },
+  { value: 2, label: '1/2' },
+  { value: 4, label: '1/4' },
+];
 const GRID_SIZES = [8, 12, 16, 24, 32];
 const WIDTH_MODES: { value: WidthMode; label: string }[] = [
   { value: 'angled', label: '変化する' },
@@ -156,11 +161,14 @@ export function Inspector() {
             ))}
           </select>
         </label>
-        <Toggle
-          label="半マスにもスナップ"
-          checked={grid.subdivisions === 2}
-          onChange={(on) => s.updateGrid({ subdivisions: on ? 2 : 1 })}
-        />
+        <div role="group" aria-label="スナップ" className="flex flex-col gap-1 text-xs text-stone-600">
+          スナップ
+          <Segments
+            options={SNAPS}
+            value={grid.subdivisions}
+            onChange={(subdivisions) => s.updateGrid({ subdivisions })}
+          />
+        </div>
         <Toggle
           label="ドットを表示"
           checked={grid.showDots}

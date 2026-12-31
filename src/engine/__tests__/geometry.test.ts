@@ -41,6 +41,7 @@ describe('units', () => {
     const grid = { cols: 16, rows: 8 };
     expect(snapToGrid({ x: 2.4, y: 2.6 }, { ...grid, subdivisions: 1 })).toEqual({ x: 2, y: 3 });
     expect(snapToGrid({ x: 2.4, y: 2.8 }, { ...grid, subdivisions: 2 })).toEqual({ x: 2.5, y: 3 });
+    expect(snapToGrid({ x: 2.3, y: 2.9 }, { ...grid, subdivisions: 4 })).toEqual({ x: 2.25, y: 3 });
     expect(snapToGrid({ x: -3, y: 99 }, { ...grid, subdivisions: 1 })).toEqual({ x: 0, y: 8 });
   });
 });

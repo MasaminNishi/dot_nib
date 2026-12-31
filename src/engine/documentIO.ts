@@ -7,6 +7,7 @@ import type {
   NibConfig,
   Point,
   StrokeObject,
+  Subdivisions,
   WidthMode,
 } from '../types/document';
 
@@ -144,13 +145,17 @@ function stroke(value: unknown, path: string): StrokeObject {
   };
 }
 
+function subdivisions(value: unknown, path: string): Subdivisions {
+  return value === 1 || value === 2 || value === 4 ? value : fail(path);
+}
+
 function grid(value: unknown): GridConfig {
   const o = object(value, 'grid');
   return {
     cols: integer(o.cols, 'grid.cols', 1, 64),
     rows: integer(o.rows, 'grid.rows', 1, 64),
     unitMm: number(o.unitMm, 'grid.unitMm', 0.1, 100),
-    subdivisions: integer(o.subdivisions, 'grid.subdivisions', 1, 2) === 1 ? 1 : 2,
+    subdivisions: subdivisions(o.subdivisions, 'grid.subdivisions'),
     showRuledLines: boolean(o.showRuledLines, 'grid.showRuledLines'),
     showDots: boolean(o.showDots, 'grid.showDots'),
     showCircleGuide: optionalBoolean(o.showCircleGuide, 'grid.showCircleGuide'),

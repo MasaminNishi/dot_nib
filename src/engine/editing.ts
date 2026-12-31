@@ -115,7 +115,9 @@ function pivot(strokes: readonly StrokeObject[], matrix: Matrix): Point {
   };
   if (matrix !== ROTATE_90) return center;
   // 90° 回転で点がグリッドに残るには、x + y が刻み幅の倍数である必要がある
-  const step = points.every((p) => Number.isInteger(p.x) && Number.isInteger(p.y)) ? 1 : 0.5;
+  const fits = (step: number) =>
+    points.every((p) => Number.isInteger(p.x / step) && Number.isInteger(p.y / step));
+  const step = [1, 0.5].find(fits) ?? 0.25;
   const isOnGrid = Number.isInteger((center.x + center.y) / step);
   return isOnGrid ? center : { x: center.x - step / 2, y: center.y };
 }

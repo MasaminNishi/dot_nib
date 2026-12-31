@@ -144,6 +144,14 @@ describe('編集', () => {
     expect([p1.x - p0.x, p1.y - p0.y]).toEqual([3, 2]);
     expect(rotated[0]!.nib).toEqual(cm);
   });
+
+  it('1/4 マスの点は、回転後も 1/4 マスに乗る', () => {
+    const [rotated] = transformStrokes(
+      [stroke('a', line(pt(1, 1), pt(1.25, 3.5)))], ROTATE_90, true,
+    );
+    const { p0, p1 } = endsOf(rotated!);
+    for (const v of [p0.x, p0.y, p1.x, p1.y]) expect(Number.isInteger(v * 4)).toBe(true);
+  });
 });
 
 describe('JSON 入出力', () => {

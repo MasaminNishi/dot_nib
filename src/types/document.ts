@@ -1,4 +1,4 @@
-/** グリッド座標（1 unit = 7mm 相当）。半マススナップ時は 0.5 刻み。 */
+/** グリッド座標（1 unit = 7mm 相当）。スナップの設定により 0.5 / 0.25 刻みにもなる。 */
 export interface Point {
   x: number;
   y: number;
@@ -60,12 +60,14 @@ export interface StrokeObject {
   groupId?: string;
 }
 
+export type Subdivisions = 1 | 2 | 4;
+
 export interface GridConfig {
   cols: number;
   rows: number;
   unitMm: number;
-  /** 1: 格子点のみ, 2: 半マス許容 */
-  subdivisions: 1 | 2;
+  /** 1 マスを何分割した位置までスナップするか */
+  subdivisions: Subdivisions;
   showRuledLines: boolean;
   showDots: boolean;
   /** 丸アイコンに切り抜かれる範囲（内接円）の表示 */
